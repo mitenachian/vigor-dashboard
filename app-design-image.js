@@ -96,14 +96,45 @@
     show(i || 0);
   }
 
-  // ───────── 新增表單：多一格「圖片網址」 ─────────
+  // ───────── 新增表單：圖片文案、圖片網址改成大的多行輸入區 ─────────
+  function injectStyle() {
+    if (document.getElementById('desAreaStyle')) return;
+    const st = document.createElement('style');
+    st.id = 'desAreaStyle';
+    st.textContent =
+      '.des-form textarea,.des-edit-grid textarea{font:inherit;font-size:13px;line-height:1.55;padding:8px 10px;' +
+      'border:1px solid var(--lav);border-radius:10px;background:var(--bg);color:var(--ink);width:100%;' +
+      'resize:vertical;min-height:84px;display:block}' +
+      '.des-form textarea:focus,.des-edit-grid textarea:focus{outline:2px solid var(--acc);outline-offset:1px}' +
+      '.des-form textarea.wide,.des-edit-grid textarea.wide{grid-column:1/-1}' +
+      '.des-detail{white-space:pre-line}' +                       /* 文案裡的換行在卡片上也照樣顯示 */
+      '@media (max-width:640px){.des-form textarea,.des-edit-grid textarea{font-size:16px}}';
+    document.head.appendChild(st);
+  }
+
+  function mkArea(id, placeholder, rows, maxLen) {
+    const ta = document.createElement('textarea');
+    if (id) ta.id = id;
+    ta.className = 'wide';
+    ta.rows = rows;
+    ta.maxLength = maxLen;
+    ta.placeholder = placeholder;
+    return ta;
+  }
+
   function injectAddInput() {
     const form = document.getElementById('desAddForm');
     if (!form || document.getElementById('newDesImage')) return;
-    const inp = document.createElement('input');
-    inp.type = 'text'; inp.id = 'newDesImage'; inp.className = 'span-2'; inp.maxLength = 1000;
-    inp.placeholder = '圖片網址（可貼雲端硬碟分享連結，多張用空格分隔）';
-    form.insertBefore(inp, form.lastElementChild);   // 放在「新增」按鈕前面
+    injectStyle();
+
+    // 圖片文案：原本的單行 input 換成大的 textarea（維持原本 id，其他程式照常讀取）
+    const oldCopy = document.getElementById('newDesCopy');
+    const copy = mkArea('newDesCopy', '圖片文案（主標／副標／重點文案，可換行）', 4, 1000);
+    if (oldCopy) oldCopy.replaceWith(copy); else form.insertBefore(copy, form.lastElementChild);
+
+    // 圖片網址：緊接在圖片文案下面
+    const img = mkArea('newDesImage', '圖片網址（可貼雲端硬碟分享連結；多張請一行放一個網址，或用空格分隔）', 3, 2000);
+    copy.insertAdjacentElement('afterend', img);
   }
 
   window.handleAddDesign = function () {
@@ -141,9 +172,18 @@
   // 原本的按鈕綁的是舊函式，要重新綁定
   function rebindAdd() {
     document.getElementById('btnAddDesign').onclick = window.handleAddDesign;
-    const enter = function (e) { if (e.key === 'Enter' && !e.isComposing) window.handleAddDesign(); };
-    document.getElementById('newDesTopic').onkeydown = enter;
-    document.getElementById('newDesImage').onkeydown = enter;
+    document.getElementById('newDesTopic').onkeydown = function (e) {
+      if (e.key === 'Enter' && !e.isComposing) window.handleAddDesign();
+    };
+    // 多行欄位：Enter 是換行；要送出請按 Ctrl+Enter（Mac 為 ⌘+Enter）
+    ['newDesCopy', 'newDesImage'].forEach(function (id) {
+      document.getElementById(id).onkeydown = function (e) {
+        if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.isComposing) {
+          e.preventDefault();
+          window.handleAddDesign();
+        }
+      };
+    });
   }
 
   // ───────── 任務清單：卡片多一排圖片按鈕、修改模式多一格 ─────────
@@ -200,14 +240,15 @@
           if ((item.status || '待接案') === s) o.selected = true;
           selSt.appendChild(o);
         });
-        const inCopy = mkIn(item.copy, '圖片文案');
+        const inCopy = mkArea(null, '圖片文案（可換行）', 4, 1000);
+        inCopy.value = item.copy || '';
         const inSize = mkIn(item.size, '圖片尺寸');
         const inStyle = mkIn(item.style, '參考風格');
         const inAssigner = mkIn(item.assigner, '指派者');
         const inDesigner = mkIn(item.designer, '設計師');
         const inLaunch = mkIn(item.launchTime, '上線時間');
-        const inImage = mkIn(item.imageUrl, '圖片網址（多張用空格分隔）');
-        inImage.maxLength = 1000;
+        const inImage = mkArea(null, '圖片網址（多張一行一個，或用空格分隔）', 3, 2000);
+        inImage.value = item.imageUrl || '';
 
         const actRow = document.createElement('div');
         actRow.style.cssText = 'display:flex;gap:6px;align-items:center';
@@ -238,7 +279,7 @@
         cancelBtn.onclick = function () { editingDesId = null; renderDesignTasks(); };
 
         actRow.append(saveBtn, cancelBtn);
-        grid.append(selCat, inTopic, selSt, inCopy, inSize, inStyle, inAssigner, inDesigner, inLaunch, inImage, actRow);
+        grid.append(selCat, inTopic, selSt, inCopy, inImage, inSize, inStyle, inAssigner, inDesigner, inLaunch, actRow);
         card.appendChild(grid);
         listEl.appendChild(card);
         setTimeout(function () { inTopic.focus(); }, 0);
@@ -339,6 +380,7 @@
   };
 
   // ───────── 啟動 ─────────
+  injectStyle();
   injectAddInput();
   rebindAdd();
   renderDesignTasks();
