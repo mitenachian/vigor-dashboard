@@ -6,6 +6,7 @@
  *  2) 首頁最上方出現「我的提醒」：我的未完成待辦（有沒有期限都提醒；負責人寫 all＝每個人）、
  *     我的未完成設計任務（任何非「已完成」狀態都提醒）、今天／明天輪到我的推播與 PO 文
  *  3) 本週任務看板：我的待辦會有底色，並多一顆「👤 只看我的」
+ *  4) 新增設計圖任務的「指派者」預設為目前身分
  *
  * 比對方式：欄位文字「包含」我的名字就算我的。
  *   例：負責人填「小魚」「魚、幼」都算魚的；「怡君」算君的；「A里」算 A 的。
@@ -220,6 +221,16 @@
   window.renderDesignTasks = function () { origDes.apply(this, arguments); refresh(); };
 
   // ───────── 選擇身分 ─────────
+  // 新增設計任務的「指派者」預設填入目前身分
+  // 只在欄位是空的、或還是上一個身分時才自動換，不會蓋掉你手動改的內容
+  function fillAssigner(prev) {
+    const el = document.getElementById('newDesAssigner');
+    if (!el) return;
+    const cur = (el.value || '').trim();
+    if (hasMe()) { if (!cur || cur === prev) el.value = ME; }
+    else if (cur && cur === prev) el.value = '';
+  }
+
   function updateBtn() {
     const btn = document.getElementById('btnOpenSyncCfg');
     if (!btn) return;
@@ -228,11 +239,13 @@
   }
 
   function choose(n) {
+    const prev = ME;
     ME = n;
     try { localStorage.setItem(KEY, n); } catch (e) {}
     const bg = document.getElementById('mePicker');
     if (bg) bg.style.display = 'none';
     updateBtn();
+    fillAssigner(prev);
     window.renderTodos();
     refresh();
   }
@@ -278,6 +291,7 @@
 
   // ───────── 啟動 ─────────
   updateBtn();
+  fillAssigner('');
   if (!ME) openPicker();
   window.renderTodos();
   refresh();
