@@ -727,7 +727,7 @@ button, a, select, summary, label.t {
 <div class="card" id="calfull" style="margin:8px 0"><small>點選日期查看詳細內容</small></div>
 </section>
 <section id="promotab"><h2>🛍️ 12/1–12/31 檔期方案（✦維格聖誕市集✦） <small id="pcnt"></small></h2><p class="meta">依分類篩選，價格與內容照試算表整理。</p><div class="chips" id="chips"></div><div id="plist"></div></section>
-<section id="mtgtab"><h2>📝 最近一次行銷會議（115/12/2 週三，記錄：幼） <small id="mcnt"></small></h2><p class="meta">依會議記錄整理的待辦，括號為負責人。可勾選進度。</p><div id="mlist"></div><div class="card" style="margin:8px 0"><b>📊 客服數據</b><br><small>2026/11 預約 711、到店 467（新+舊）<br>同期比：預約 +153 人（+27%），到店 +104 人（+29%）<br>未綁定討論：次數或內容；客服測試問看看原美學用 BA 照</small></div></section>
+<section id="mtgtab"><h2>📝 最近一次行銷會議（115/12/2 週三，記錄：幼） <small id="mcnt"></small></h2><p class="meta">依會議記錄整理的待辦。</p><div id="mlist"></div><div class="card" style="margin:8px 0"><b>📊 客服數據</b><br><small>2026/11 預約 711、到店 467（新+舊）<br>同期比：預約 +153 人（+27%），到店 +104 人（+29%）<br>未綁定討論：次數或內容；客服測試問看看原美學用 BA 照</small></div></section>
 
 <section id="links">
 <h2>🔗 維格行銷工作連結（10 項／11 個入口）</h2>
@@ -1042,9 +1042,11 @@ camps.forEach(([m,type,title,desc,ms])=>{
 ['崇德',['玖玖再找附近大樓住戶配合（目前 3 間洽談中，300–500m）','2027 開發男性市場、育髮、異業結盟聯合講座，可先擬定規劃','CRM 渠道設定提醒','外招廣告：裝鐵架中，拍照給阿雅','環境介紹影片：外觀、停車場尚不適合拍，盡快執行','翰仕 12/3 上招牌；台北茶會 4/18（日）晶華、其他區 4/24（六）']],
 ['其他',['紅包袋、刺繡貼紙要集運；紅包袋 5000 各區分配（給醫師 3 包）','merz 相關行銷：確認換賈']]];
  const st=store.get('mtg115122'),L=$('#mlist');let ids=[];
- const upd=()=>{$('#mcnt').textContent=ids.filter(i=>st[i]).length+' / '+ids.length};
+ //const upd=()=>{$('#mcnt').textContent=ids.filter(i=>st[i]).length+' / '+ids.length};
+   const upd=()=>{$('#mcnt').textContent=''};
  G.forEach(([h,items],gi)=>{const c=document.createElement('div');c.className='card';const t=document.createElement('b');t.textContent=h;c.appendChild(t);
-  items.forEach((x,i)=>{const id=gi+'-'+i;ids.push(id);c.appendChild(mk(id,x,st,'mtg115122',upd))});L.appendChild(c)});upd()})();
+  //items.forEach((x,i)=>{const id=gi+'-'+i;ids.push(id);c.appendChild(mk(id,x,st,'mtg115122',upd))});L.appendChild(c)});upd()})();
+  items.forEach(x=>{const r=document.createElement('div');r.style.cssText='padding:3px 0 3px 14px;text-indent:-14px';r.textContent='・'+x;c.appendChild(r)});L.appendChild(c)});upd()})();
 
 // December promo list
 (function(){
