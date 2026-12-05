@@ -681,6 +681,7 @@ button, a, select, summary, label.t {
     <small id="todoCnt">尚未同步或無待辦項目</small>
   </div>
   <div class="chips" id="todoChips"></div>
+  <div class="chips" id="todoOwnerChips"></div>
   <div id="todoList"><small>設定並同步 <code>workspace_todos</code> 後，這裡會顯示最新的 Todo List，打勾會自動回寫。</small></div>
   <div class="todo-add" id="todoAddForm">
     <input type="text" class="cat-in" id="newTodoCat" placeholder="分類（如醫美）" maxlength="20" list="todoCatSuggest">
@@ -692,7 +693,22 @@ button, a, select, summary, label.t {
       <option value="其他"></option>
     </datalist>
     <input type="text" class="task-in" id="newTodoTask" placeholder="輸入新增的 Todo 待辦事項，按 Enter 新增" maxlength="120">
-    <input type="text" class="own-in" id="newTodoOwner" placeholder="負責人" maxlength="20">
+    <<!--<input type="text" class="own-in" id="newTodoOwner" placeholder="負責人(名稱請統一)" maxlength="20">-->
+   <input type="text" class="own-in" id="newTodoOwner" placeholder="負責人" maxlength="20" list="todoOwnerSuggest">
+      <datalist id="todoOwnerSuggest">
+        <option value="魚"></option>
+        <option value="雅"></option>
+        <option value="櫻"></option>
+        <option value="幼"></option>
+        <option value="君"></option>
+        <option value="曼"></option>
+        <option value="熙"></option>
+        <option value="A"></option>
+        <option value="曾"></option>
+        <option value="海"></option>
+        <option value="瓅"></option>
+        <option value="不指定"></option>
+      </datalist>
     <input type="text" class="due-in" id="newTodoDue" placeholder="期限（如12/10）" maxlength="20">
     <button type="button" id="btnAddTodo">＋ 新增 Todo</button>
   </div>
@@ -887,6 +903,7 @@ function renderLinkCard(item){
 
   const cats=['全部',...new Set(LINKS.map(x=>x.cat))];
   let activeCat='全部';
+  let activeOwner='全部';
   const chipsBox=$('#linkFilterChips');
   const allBox=$('#allLinks');
   function drawAll(){
@@ -1439,9 +1456,23 @@ function renderTodos(){
   });
 
   listEl.innerHTML='';
+  const ownerOf=x=>{const a=String(x.owner||'').split(/[、,，/\s]+/).filter(Boolean);return a.length?a:['未指定']};
+  const owners=['全部',...new Set(TODOS.flatMap(ownerOf))];
+  if(!owners.includes(activeOwner))activeOwner='全部';
+  const ownerChipsEl=$('#todoOwnerChips');
+  ownerChipsEl.innerHTML='';
+  owners.forEach(k=>{
+    const b=document.createElement('button');
+    b.type='button';
+    b.className='chip'+(k===activeOwner?' on':'');
+    b.textContent=k==='全部'?'全部負責人':'👤 '+k;
+    b.onclick=()=>{activeOwner=k;renderTodos()};
+    ownerChipsEl.appendChild(b);
+  });
   const editingId = window.__editingTodoId || null;
   TODOS
-    .filter(x=>activeCat==='全部'||(x.category||'一般待辦')===activeCat)
+    //.filter(x=>activeCat==='全部'||(x.category||'一般待辦')===activeCat)
+      .filter(x=>(activeCat==='全部'||(x.category||'一般待辦')===activeCat)&&(activeOwner==='全部'||ownerOf(x).includes(activeOwner)))
     .forEach(item=>{
       const rowEl=document.createElement('div');
       rowEl.className='todo-row';
