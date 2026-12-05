@@ -3,8 +3,8 @@
  *
  * 功能
  *  1) 第一次打開：選擇自己是誰（11 位成員），之後記住；右上「👤 名字」可切換
- *  2) 首頁最上方出現「我的提醒」：我的待辦（逾期/今天/3 天內）、我的設計任務、
- *     今天／明天輪到我的 LINE 推播與 FB／商家 PO 文
+ *  2) 首頁最上方出現「我的提醒」：我的未完成待辦（有沒有期限都提醒；負責人寫 all＝每個人）、
+ *     我的未完成設計任務（任何非「已完成」狀態都提醒）、今天／明天輪到我的推播與 PO 文
  *  3) 本週任務看板：我的待辦會有底色，並多一顆「👤 只看我的」
  *
  * 比對方式：欄位文字「包含」我的名字就算我的。
@@ -28,7 +28,20 @@
   try { onlyMine = localStorage.getItem(KEY_ONLY) === '1'; } catch (e) {}
 
   const hasMe = function () { return !!ME && ME !== '訪客'; };
-  const isMine = function (field) { return hasMe() && norm(field).includes(norm(ME)); };
+
+  // 負責人欄位寫這些字，代表「每個人都要處理」
+  const EVERYONE = ['all', '全員', '全部', '所有人', '全體'];
+  function isEveryone(field) {
+    return norm(field).split(/[、,，\/\s]+/).some(function (t) { return EVERYONE.indexOf(t) >= 0; });
+  }
+  function nameMatch(field) {
+    const f = norm(field), n = norm(ME);
+    if (/^[a-z0-9]+$/.test(n)) {                       // 英文名字（如 A）：前後不能緊接英文字母，避免誤判 all、Allen
+      return new RegExp('(^|[^a-z0-9])' + n + '([^a-z0-9]|$)').test(f);
+    }
+    return f.includes(n);
+  }
+  const isMine = function (field) { return hasMe() && (isEveryone(field) || nameMatch(field)); };
 
   // ───────── 日期工具（期限是自由文字，如 12/10、12/10 18:00、2026/12/10、12月10日）─────────
   function today() {
@@ -92,49 +105,60 @@
     }
     card.textContent = '';
     const base = today();
-    let shown = 0;
 
     const head = document.createElement('b');
-    head.textContent = '👤 ' + ME + ' 的提醒';
     card.appendChild(head);
+    const body = document.createElement('div');           // 項目多時在卡片內捲動，不會把頁面撐很長
+    body.style.cssText = 'max-height:min(60vh,560px);overflow-y:auto;padding-right:4px';
+    card.appendChild(body);
+    let total = 0;
 
-    // 1) 我的待辦
+    const byDue = function (a, b) {                       // 有日期的由近到遠，沒日期的排最後
+      if (a.diff === null && b.diff === null) return 0;
+      if (a.diff === null) return 1;
+      if (b.diff === null) return -1;
+      return a.diff - b.diff;
+    };
+
+    // 1) 我的待辦：所有「未完成」都提醒，有沒有期限都算；負責人寫 all ＝ 每個人都提醒
     const todos = (typeof TODOS !== 'undefined' && Array.isArray(TODOS) ? TODOS : [])
       .filter(function (x) { return !x.done && isMine(x.owner); })
-      .map(function (x) { const dt = parseDue(x.due, base); return { x: x, diff: dt ? diffDays(dt, base) : null }; });
+      .map(function (x) { const dt = parseDue(x.due, base); return { x: x, diff: dt ? diffDays(dt, base) : null }; })
+      .sort(byDue);
     if (todos.length) {
-      const near = todos.filter(function (o) { return o.diff !== null && o.diff <= 3; })
-        .sort(function (a, b) { return a.diff - b.diff; });
-      section(card, '✅ 我的待辦（未完成 ' + todos.length + ' 項）');
-      near.slice(0, 8).forEach(function (o) {
-        line(card, o.diff < 0 ? '🔴' : o.diff === 0 ? '🟠' : '🟡',
-          (o.x.category ? '[' + o.x.category + '] ' : '') + o.x.task, badgeOf(o.diff), o.diff <= 0);
-        shown++;
+      section(body, '✅ 我的待辦（未完成 ' + todos.length + ' 項）');
+      todos.forEach(function (o) {
+        const icon = o.diff === null ? '⚪' : o.diff < 0 ? '🔴' : o.diff === 0 ? '🟠' : o.diff <= 3 ? '🟡' : '🔵';
+        const badge = o.diff !== null ? badgeOf(o.diff) : (o.x.due ? o.x.due : '未設期限');
+        line(body, icon,
+          (o.x.category ? '[' + o.x.category + '] ' : '') + o.x.task + (isEveryone(o.x.owner) ? '（全員）' : ''),
+          badge, o.diff !== null && o.diff <= 0);
       });
-      if (near.length > 8) note(card, '…還有 ' + (near.length - 8) + ' 項近期到期');
-      const rest = todos.length - near.length;
-      if (rest > 0) note(card, '另有 ' + rest + ' 項沒有近期期限或尚未填期限');
-      if (!near.length) shown++;
+      total += todos.length;
     }
 
-    // 2) 我的設計任務
-    const des = (typeof DES_TASKS !== 'undefined' && Array.isArray(DES_TASKS) ? DES_TASKS : []);
-    const making = des.filter(function (t) {
-      return isMine(t.designer) && (t.status === '待接案' || t.status === '製作中');
-    });
-    const review = des.filter(function (t) { return isMine(t.assigner) && t.status === '待審核'; });
-    if (making.length || review.length) {
-      section(card, '🎨 設計任務');
-      making.slice(0, 8).forEach(function (t) {
-        const dt = parseDue(t.launchTime, base), diff = dt ? diffDays(dt, base) : null;
-        line(card, '🎨', (t.topic || '(未填主題)') + '（' + t.status + '）',
-          diff !== null ? '上線 ' + badgeOf(diff) : (t.launchTime ? '上線 ' + t.launchTime : ''), diff !== null && diff <= 1);
-        shown++;
+    // 2) 我的設計任務：只要「不是已完成」就提醒（不管狀態、不管有沒有上線時間）
+    //    我是設計師或指派者都算
+    const des = (typeof DES_TASKS !== 'undefined' && Array.isArray(DES_TASKS) ? DES_TASKS : [])
+      .filter(function (t) { return t.status !== '已完成' && (isMine(t.designer) || isMine(t.assigner)); })
+      .map(function (t) { const dt = parseDue(t.launchTime, base); return { t: t, diff: dt ? diffDays(dt, base) : null }; })
+      .sort(byDue);
+    if (des.length) {
+      section(body, '🎨 設計任務（未完成 ' + des.length + ' 項）');
+      des.forEach(function (o) {
+        const t = o.t, topic = t.topic || '(未填主題)', st = t.status || '待接案';
+        let icon, text;
+        if (isMine(t.assigner) && st === '待審核') {
+          icon = '👀'; text = '待你審核：' + topic + (t.designer ? '（設計師：' + t.designer + '）' : '');
+        } else if (isMine(t.designer)) {
+          icon = '🎨'; text = topic + '（' + st + '）';
+        } else {
+          icon = '📝'; text = '我指派的：' + topic + '（' + st + '）' + (t.designer ? '（設計師：' + t.designer + '）' : '（尚未指派設計師）');
+        }
+        const badge = o.diff !== null ? '上線 ' + badgeOf(o.diff) : (t.launchTime ? '上線 ' + t.launchTime : '');
+        line(body, icon, text, badge, o.diff !== null && o.diff <= 1);
       });
-      review.slice(0, 8).forEach(function (t) {
-        line(card, '👀', '待你審核：' + (t.topic || '(未填主題)') + (t.designer ? '（設計師：' + t.designer + '）' : ''), '', false);
-        shown++;
-      });
+      total += des.length;
     }
 
     // 3) 今天／明天輪到我的推播與 PO 文
@@ -152,12 +176,14 @@
         });
       });
       if (cal.length) {
-        section(card, '📅 今明兩天輪到我');
-        cal.forEach(function (c) { line(card, c[1], c[2], c[0], c[0] === '今天'); shown++; });
+        section(body, '📅 今明兩天輪到我');
+        cal.forEach(function (c) { line(body, c[1], c[2], c[0], c[0] === '今天'); });
+        total += cal.length;
       }
     }
 
-    if (!shown) note(card, '🎉 目前沒有你的待處理事項');
+    head.textContent = '👤 ' + ME + ' 的提醒' + (total ? '（共 ' + total + ' 項待處理）' : '');
+    if (!total) note(body, '🎉 目前沒有你的待處理事項');
   }
 
   // ───────── 本週任務看板：我的底色、只看我的 ─────────
