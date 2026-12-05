@@ -681,7 +681,6 @@ button, a, select, summary, label.t {
     <small id="todoCnt">尚未同步或無待辦項目</small>
   </div>
   <div class="chips" id="todoChips"></div>
-  <div class="chips" id="todoOwnerChips"></div>
   <div id="todoList"><small>設定並同步 <code>workspace_todos</code> 後，這裡會顯示最新的 Todo List，打勾會自動回寫。</small></div>
   <div class="todo-add" id="todoAddForm">
     <input type="text" class="cat-in" id="newTodoCat" placeholder="分類（如醫美）" maxlength="20" list="todoCatSuggest">
@@ -889,7 +888,6 @@ function renderLinkCard(item){
   const cats=['全部',...new Set(LINKS.map(x=>x.cat))];
   let TODOS=[];
   let activeCat='全部';
-  let activeOwner='全部';
   const chipsBox=$('#linkFilterChips');
   const allBox=$('#allLinks');
   function drawAll(){
@@ -1442,23 +1440,9 @@ function renderTodos(){
   });
 
   listEl.innerHTML='';
-  const ownerOf=x=>{const a=String(x.owner||'').split(/[、,，/\s]+/).filter(Boolean);return a.length?a:['未指定']};
-  const owners=['全部',...new Set(TODOS.flatMap(ownerOf))];
-  if(!owners.includes(activeOwner))activeOwner='全部';
-  const ownerChipsEl=$('#todoOwnerChips');
-  ownerChipsEl.innerHTML='';
-  owners.forEach(k=>{
-    const b=document.createElement('button');
-    b.type='button';
-    b.className='chip'+(k===activeOwner?' on':'');
-    b.textContent=k==='全部'?'全部負責人':'👤 '+k;
-    b.onclick=()=>{activeOwner=k;renderTodos()};
-    ownerChipsEl.appendChild(b);
-  });
   const editingId = window.__editingTodoId || null;
   TODOS
-    //.filter(x=>activeCat==='全部'||(x.category||'一般待辦')===activeCat)
-      .filter(x=>(activeCat==='全部'||(x.category||'一般待辦')===activeCat)&&(activeOwner==='全部'||ownerOf(x).includes(activeOwner)))
+    .filter(x=>activeCat==='全部'||(x.category||'一般待辦')===activeCat)
     .forEach(item=>{
       const rowEl=document.createElement('div');
       rowEl.className='todo-row';
