@@ -630,15 +630,17 @@ button, a, select, summary, label.t {
   }
 }
 
-/* 桌機：保留原本 1000px / 滿版切換的行為 */
+
+/* 桌機固定滿版 100% */
 @media (min-width: 901px) {
-  body[data-desk-width="1000"] .wrap {
-    max-width: 1000px;
-  }
-  body[data-desk-width="full"] .wrap {
+  .wrap {
+    width: 100%;
     max-width: 100%;
+    margin-left: 0;
+    margin-right: 0;
   }
 }
+  
 
 </style>
 </head>
@@ -654,11 +656,6 @@ button, a, select, summary, label.t {
     <small id="syncAt"></small>
   </div>
   <div class="sync-r">
-    <span class="w-switch" title="電腦版寬度切換">
-      <span>桌機寬度：</span>
-      <button type="button" id="btnW1000" class="on">1000px</button>
-      <button type="button" id="btnWFull">滿版 100%</button>
-    </span>
     <button type="button" class="btn-s" id="btnSyncNow">🔄 同步 Todo</button>
     <button type="button" class="btn-s" id="btnOpenSyncCfg">⚙️ 同步設定</button>
   </div>
@@ -720,7 +717,6 @@ button, a, select, summary, label.t {
 <h2>不定期事項</h2>
 <div class="card"><small>依需求啟動：</small>
 <div>・檔期活動：依年度檔期，部門人員輪流當主導 PM<br>・新品上架：有新療程要上官網時<br>・各分店行銷協助：戶外看板、LED 招牌、店內文宣物<br>・影片拍攝與剪輯　・社群／LINE 不定期發文　・客服或現場需求的廣告調整</div></div>
-<button class="reset" id="rstHome">重設本週與本月勾選</button>
 </section>
 
 <section id="caltab">
@@ -1720,22 +1716,6 @@ $('#btnSyncNow').onclick=()=>syncTodos(true);
   }
 })();
 
-// Desktop width switcher (default: 1000px; optional: full 100%)
-(function initDesktopWidth(){
-  const W_KEY='vigor_desk_width_mode';
-  function applyW(mode){
-    const m=(mode==='full')?'full':'1000';
-    document.body.setAttribute('data-desk-width',m);
-    $('#btnW1000').classList.toggle('on',m==='1000');
-    $('#btnWFull').classList.toggle('on',m==='full');
-    try{localStorage.setItem(W_KEY,m);}catch(e){}
-  }
-  let saved='1000';
-  try{saved=localStorage.getItem(W_KEY)||'1000';}catch(e){}
-  applyW(saved);
-  $('#btnW1000').onclick=()=>applyW('1000');
-  $('#btnWFull').onclick=()=>applyW('full');
-})();
 
 // Design tasks (`design_tasks`) sync, filter, add, edit, delete
 const DES_CATEGORIES = ['活動檔期','官網','全台廣告','北桃竹','台中','台南','高雄','美妝','周邊','推播','衛教同意','短影音','春酒茶會'];
