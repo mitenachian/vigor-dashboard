@@ -683,8 +683,6 @@ button, a, select, summary, label.t {
     <b>✅ 本週任務看板（<code>同步workspace_todos</code>）</b>
     <small id="todoCnt">尚未同步或無待辦項目</small>
   </div>
-  <div class="chips" id="todoChips"></div>
-  <div id="todoList"><small>設定並同步 <code>workspace_todos</code> 後，這裡會顯示最新的 Todo List，打勾會自動回寫。</small></div>
   <div class="todo-add" id="todoAddForm">
     <input type="text" class="cat-in" id="newTodoCat" placeholder="分類（如醫美）" maxlength="20" list="todoCatSuggest">
     <datalist id="todoCatSuggest">
@@ -695,10 +693,13 @@ button, a, select, summary, label.t {
       <option value="其他"></option>
     </datalist>
     <input type="text" class="task-in" id="newTodoTask" placeholder="輸入新增的 Todo 待辦事項，按 Enter 新增" maxlength="120">
-    <input type="text" class="own-in" id="newTodoOwner" placeholder="負責人(名稱請統一)" maxlength="20">
+    <input type="text" class="own-in" id="newTodoOwner" placeholder="負責人(一個字)" maxlength="20">
     <input type="text" class="due-in" id="newTodoDue" placeholder="期限（如12/10）" maxlength="20">
     <button type="button" id="btnAddTodo">＋ 新增 Todo</button>
   </div>
+  <div class="chips" id="todoChips"></div>
+  <div id="todoList"><small>設定並同步 <code>workspace_todos</code> 後，這裡會顯示最新的 Todo List，打勾會自動回寫。</small></div>
+
 </div>
 
 <div class="card">
