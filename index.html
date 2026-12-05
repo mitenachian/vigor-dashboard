@@ -1085,7 +1085,7 @@ mood(true);
 document.addEventListener('change',e=>{if(e.target.type!='checkbox')return;if(e.target.checked){const r=e.target.getBoundingClientRect();burst(r.left+9,r.top+9,14)}const p=mood(false);if(p>=100&&e.target.checked)burst(innerWidth/2,innerHeight/3,60)});
 
 // Simplified Todo List sync (`workspace_todos` only) with persistent URL & immediate auto-sync on load
-const DEFAULT_GS_URL = 'https://script.google.com/macros/s/AKfycbwzVbf0RvZV-lnDMHsclozWu83-t9-v4ZVc2wLZ7GvQfZIQ30os9pEgtqhgl_zZMEy2/exec'; // 維格行銷工作台 Apps Script 網頁應用程式網址
+const DEFAULT_GS_URL = ''; // 維格行銷工作台 Apps Script 網頁應用程式網址
 const GS_URL_KEY = 'vigor_todo_only_gs_url';
 const CACHE_TODO_KEY = 'vigor_todo_only_cache_v1';
 
@@ -2066,5 +2066,7 @@ $('#desStatusFilter').onchange = e => { activeDesStatus = e.target.value; render
 })();
 
 </script>
+<script src="api.js"></script>
+<script src="app-sync.js"></script>
 </body>
 </html>
