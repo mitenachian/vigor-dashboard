@@ -1,0 +1,64 @@
+/* theme.css — 維格行銷工作台配色
+ *
+ * 主色  酒紅 #800020   → 按鈕、標籤、進度條、選中的頁籤、重點文字
+ * 輔色  淡紫 #D8C7E8   → 輸入框框線、篩選按鈕框線、進度條起點、標題區塊
+ * 平衡色 米白 #F5F1E8  → 整個網頁的背景
+ *
+ * 另外為了讓畫面協調，由這三色延伸出幾個輔助色（文字、分隔線、淡色底），
+ * 想微調的話改下面「:root」那一區就好。
+ *
+ * 載入方式：index.html 的 </head> 前面加一行
+ *   <link rel="stylesheet" href="theme.css">
+ * 想還原原本的配色：把那一行刪掉即可。
+ */
+
+/* ───────── 1) 色彩變數（原本有三組選擇器，這裡要一起覆蓋才會生效）───────── */
+:root{
+  --acc:#800020;      /* 主色：酒紅 */
+  --lav:#D8C7E8;      /* 輔色：淡紫 */
+  --bg:#F5F1E8;       /* 平衡色：米白（頁面背景） */
+
+  --card:#FFFFFF;     /* 卡片底色 */
+  --ink:#3A1F3F;      /* 主要文字：深紫 */
+  --mute:#6E4F75;     /* 次要文字：灰紫（在米白上對比度 6.1） */
+  --line:#E6DCE8;     /* 分隔線／卡片框線：淡紫與米白的中間色 */
+  --accbg:#EDE4F4;    /* 淡色底：今天、選中、滑過的背景 */
+  --ok:#800020;       /* 進度條完成色 */
+  --plum:#3A1F3F;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --acc:#800020;--lav:#D8C7E8;--bg:#F5F1E8;--card:#FFFFFF;--ink:#3A1F3F;
+    --mute:#6E4F75;--line:#E6DCE8;--accbg:#EDE4F4;--ok:#800020;--plum:#3A1F3F;
+    color-scheme:light;
+  }
+}
+:root[data-theme="dark"]{
+  --acc:#800020;--lav:#D8C7E8;--bg:#F5F1E8;--card:#FFFFFF;--ink:#3A1F3F;
+  --mute:#6E4F75;--line:#E6DCE8;--accbg:#EDE4F4;--ok:#800020;--plum:#3A1F3F;
+  color-scheme:light;
+}
+
+/* ───────── 2) 原本寫死顏色的地方（無法靠變數換掉的）───────── */
+
+/* 頂部標題區塊：淡紫漸層 */
+.hero{background:linear-gradient(120deg,#D8C7E8,#EADFEF)}
+.hero h1{color:#3A1F3F}
+.hero svg.f g{fill:#800020}
+.hero svg.f>circle{fill:#F5F1E8}
+
+/* 打氣小標籤 */
+.mood{background:#800020;color:#F5F1E8}
+
+/* 進度條：淡紫 → 酒紅 */
+.bar i{background:linear-gradient(90deg,var(--lav),#800020)}
+
+/* 2027 檔期卡片：左邊色條交錯淡紫／酒紅 */
+.camp:nth-child(even){border-left:6px solid #800020}
+
+/* 滑過時的陰影改成酒紅色調（手機不套用，避免點一下就出現殘留陰影） */
+@media (hover:hover) and (min-width:641px){
+  .card:hover,.day:hover,details:hover{box-shadow:0 6px 16px rgba(128,0,32,.16)}
+  .lcard:hover{box-shadow:0 6px 14px rgba(128,0,32,.14)}
+}
