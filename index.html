@@ -684,6 +684,7 @@ button, a, select, summary, label.t {
     <b>✅ 本週任務看板（<code>同步workspace_todos</code>）</b>
     <small id="todoCnt">尚未同步或無待辦項目</small>
   </div>
+  <div class="bar"><i id="tdbar"></i></div>
   <div class="todo-add" id="todoAddForm">
     <input type="text" class="cat-in" id="newTodoCat" placeholder="分類（如醫美）" maxlength="20" list="todoCatSuggest">
     <datalist id="todoCatSuggest">
@@ -711,10 +712,6 @@ button, a, select, summary, label.t {
   <div class="qlinks" id="topLinks"></div>
 </div>
 
-<h2>本週待辦 <small id="wkrange"></small></h2>
-<div class="bar"><i id="wkbar"></i></div><small id="wkpct"></small>
-<div class="days" id="days"></div>
-<div class="card" style="margin-top:10px"><b>➕ 本週臨時任務</b><div class="add"><input id="wkin" placeholder="輸入臨時任務，按 Enter 新增" maxlength="80"><button id="wkadd">新增</button></div><div id="wkxl"></div></div>
 <h2>本月待辦 <small id="mrange"></small></h2>
 <div class="bar"><i id="mbar"></i></div><small id="mpct"></small>
 <div class="card" id="month"></div>
@@ -722,7 +719,7 @@ button, a, select, summary, label.t {
 <h2>不定期事項</h2>
 <div class="card"><small>依需求啟動：</small>
 <div>・檔期活動：依年度檔期，部門人員輪流當主導 PM<br>・新品上架：有新療程要上官網時<br>・各分店行銷協助：戶外看板、LED 招牌、店內文宣物<br>・影片拍攝與剪輯　・社群／LINE 不定期發文　・客服或現場需求的廣告調整</div></div>
-<button class="reset" id="rstHome">重設本週與本月勾選</button>
+<button class="reset" id="rstHome">重設本月勾選</button>
 </section>
 
 <section id="caltab">
@@ -837,9 +834,8 @@ const $=s=>document.querySelector(s);
 const store={get(k){try{return JSON.parse(localStorage.getItem(k)||'{}')}catch(e){return{}}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const now=new Date(),wd=(now.getDay()+6)%7; // Mon=0
 const names=['週一','週二','週三','週四','週五','週六','週日'];
-const mon=new Date(now);mon.setDate(now.getDate()-wd);
 const fmt=d=>`${d.getMonth()+1}/${d.getDate()}`;
-const wkKey='wk'+mon.getFullYear()+fmt(mon),moKey='mo'+now.getFullYear()+(now.getMonth()+1);
+const moKey='mo'+now.getFullYear()+(now.getMonth()+1);
 $('#today').textContent=`今天是 ${now.getFullYear()}/${now.getMonth()+1}/${now.getDate()} ${names[wd]}`;
 
 function openTab(t){
@@ -911,29 +907,11 @@ function renderLinkCard(item){
   drawAll();
 })();
 
-// weekly
-const week=[
- ['行銷會議（檢視上週進度、本週待辦）','社群貼文：確認本週排程'],
- ['LINE 推播給新客：文案與圖片就緒','社群貼文：確認本週排程'],
- ['LINE 推播給舊客：文案與圖片就緒','社群貼文：確認本週排程'],
- ['LINE 推播給新客：文案與圖片就緒','社群貼文：確認本週排程'],
- ['社群貼文：確認本週排程','整理下週待辦與素材進度'],[],[]];
 // 12月 LINE推播排程
 const LP={'2026-12/1':{t:'韓肉（12U）1288',w:'櫻',d:'熙'},'2026-12/2':{t:'水光槍 HA（水微晶／Rich／Soft）1堂 9999；後面加放術後修護保養品',w:'幼',d:'曾'},'2026-12/3':{t:'海菲秀臉部一堂 2888',w:'怡君',d:'曾'},'2026-12/8':{t:'水光槍 HA（水微晶／Rich／Soft）1堂 9999',w:'櫻',d:''},'2026-12/9':{t:'玻尿酸嘟嘟唇 1cc 6999（限嘴唇，限水微晶 Blink 劑型）；台中區：韓肉（12U）1288',w:'幼',d:''},'2026-12/10':{t:'玻尿酸嘟嘟唇 1cc 6999（限嘴唇，限水微晶 Blink 劑型）',w:'怡君',d:''},'2026-12/15':{t:'🎄聖誕大禮包：1.韓肉（12U）1288、2.海菲秀 2888、3.皮秒無聚焦 2999、4.染料 3488、5.Onda（6 min）6666',w:'櫻',d:''},'2026-12/16':{t:'G緊雷射一堂（3合一）8888',w:'幼',d:''},'2026-12/17':{t:'Onda（6 min）6666',w:'怡君',d:''},'2026-12/22':{t:'戰痘雷射 50 發 8888（可用 10/7 已綁定推播）',w:'櫻',d:''},'2026-12/23':{t:'戰痘雷射 300 發 $38888（戰痘雷射介紹＋案例）',w:'幼',d:''},'2026-12/24':{t:'NEO 熱磁減脂＋肌動減脂（EMBODY／CMSlim／星肌動）9999',w:'怡君',d:''},'2026-12/29':{t:'菲斯波眼周 8888（有案例放案例）',w:'櫻',d:''},'2026-12/30':{t:'NEO 熱磁減脂＋肌動減脂（EMBODY／CMSlim／星肌動）9999',w:'幼',d:''},'2026-12/31':{t:'X 生髮梳 6980',w:'怡君',d:''}};
-(function(){for(let i=0;i<7;i++){const d=new Date(mon);d.setDate(mon.getDate()+i);const x=LP[d.getFullYear()+'-'+fmt(d)];if(!x)continue;week[i]=week[i].filter(t=>!t.startsWith('LINE 推播'));week[i].push('📲 LINE推播（'+(i==2?'舊客':'新客')+'）：'+x.t+'｜文案：'+x.w+(x.d?'｜設計：'+x.d:''))}})();
 // 12月 FB/商家 PO文排程 (PM: 魚)
 const PO={'2026-12/1':[['換視覺頭貼 FB/LINE/IG；首PO（多張圖）＝輪播廣告','小魚']],'2026-12/3':[['大禮包','小魚']],'2026-12/8':[['透亮光澤對策：玻尿酸Ｘ水光注射 $9999','小魚']],'2026-12/9':[['醫師影片庫存（希立客鳥）','幼幼']],'2026-12/10':[['水光案例','怡君']],'2026-12/15':[['精緻美唇：玻尿酸美唇 1cc $6999','小魚']],'2026-12/16':[['醫師影片庫存（希立客鳥）','怡君']],'2026-12/17':[['玻尿酸美唇案例','幼幼']],'2026-12/22':[['清新選品：肉毒除皺 $1288、海菲秀 $2888','小魚']],'2026-12/23':[['醫師影片庫存（希立客鳥）','小魚']],'2026-12/24':[['海菲秀案例','小櫻']],'2026-12/25':[['聖誕節祝福文','小魚']],'2026-12/30':[['醫師影片庫存（希立客鳥）','怡君']],'2027-1/1':[['元旦祝福文','幼幼']]};
-(function(){for(let i=0;i<7;i++){const d=new Date(mon);d.setDate(mon.getDate()+i);const k=d.getFullYear()+'-'+fmt(d);(PO[k]||[]).forEach(p=>week[i].push('📣 FB／商家：'+p[0]+'（'+p[1]+'）'))}})();
 
-const daysEl=$('#days'),wkState=store.get(wkKey);
-week.forEach((tasks,i)=>{
- const d=new Date(mon);d.setDate(mon.getDate()+i);
- const el=document.createElement('div');el.className='day'+(i==wd?' today':'');
- el.innerHTML=`<h3>${names[i]} <small>${fmt(d)}</small>${i==wd?'<span class="tag">今天</span>':''}</h3>`;
- if(!tasks.length)el.innerHTML+='<small>無固定事項</small>';
- tasks.forEach((t,j)=>el.appendChild(mk(`${i}-${j}`,t,wkState,wkKey,wkProg)));
- daysEl.appendChild(el)});
-$('#wkrange').textContent=`${fmt(mon)} – ${fmt(new Date(mon.getTime()+6*864e5))}`;
 
 function mk(id,text,state,key,cb,extraBadge){
  const l=document.createElement('label');l.className='t';
@@ -946,7 +924,6 @@ function mk(id,text,state,key,cb,extraBadge){
 }
 function prog(state,ids,bar,pct){const n=ids.filter(i=>state[i]).length;
  $(bar).style.width=(ids.length?n/ids.length*100:0)+'%';$(pct).textContent=`已完成 ${n} / ${ids.length}`}
-function wkProg(){const ids=[];week.forEach((t,i)=>t.forEach((_,j)=>ids.push(`${i}-${j}`)));wkX.forEach(x=>ids.push('c'+x.id));prog(wkState,ids,'#wkbar','#wkpct')}
 
 // monthly
 const monthly=[
@@ -960,9 +937,9 @@ const moState=store.get(moKey),mo=$('#month');
 monthly.forEach(([t,id])=>mo.appendChild(mk(id,t,moState,moKey,moProg)));
 $('#mrange').textContent=`${now.getFullYear()} 年 ${now.getMonth()+1} 月`;
 function lst(k){try{const a=JSON.parse(localStorage.getItem(k)||'[]');return Array.isArray(a)?a:[]}catch(e){return[]}}
-const wkX=lst('wkx'+wkKey),moX=lst('mox'+moKey);
+const moX=lst('mox'+moKey);
 function moProg(){prog(moState,monthly.map(m=>m[1]).concat(moX.map(x=>'c'+x.id)),'#mbar','#mpct')}
-$('#rstHome').onclick=()=>{try{localStorage.removeItem(wkKey);localStorage.removeItem(moKey)}catch(e){}location.reload()};
+$('#rstHome').onclick=()=>{try{localStorage.removeItem(moKey)}catch(e){}location.reload()};
 
 function setupX(arr,skey,state,key,inSel,addSel,listSel,progFn){
  const list=$(listSel);
@@ -970,9 +947,8 @@ function setupX(arr,skey,state,key,inSel,addSel,listSel,progFn){
  function draw(){list.innerHTML='';arr.forEach(x=>{const r=document.createElement('div');r.className='xrow';r.appendChild(mk('c'+x.id,x.text,state,key,progFn));const d=document.createElement('button');d.className='del';d.textContent='✕';d.title='刪除';d.onclick=()=>{arr.splice(arr.indexOf(x),1);delete state['c'+x.id];store.set(key,state);save();draw();progFn();mood(false)};r.appendChild(d);list.appendChild(r)});if(!arr.length)list.innerHTML='<small>目前沒有臨時任務</small>'}
  function add(){const i=$(inSel),t=i.value.trim();if(!t)return;arr.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,5),text:t});i.value='';save();draw();progFn();mood(false)}
  $(addSel).onclick=add;$(inSel).onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)add()};draw()}
-setupX(wkX,'wkx'+wkKey,wkState,wkKey,'#wkin','#wkadd','#wkxl',wkProg);
 setupX(moX,'mox'+moKey,moState,moKey,'#moin','#moadd','#moxl',moProg);
-wkProg();moProg();
+moProg();
 
 // SOP
 const sops=[
@@ -1082,13 +1058,14 @@ camps.forEach(([m,type,title,desc,ms])=>{
 const cols=['#6B1F2F','#B9A6D0','#F0D3DA','#3A1F3F'];
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 function burst(x,y,n){if(calm)return;for(let i=0;i<n;i++){const s=document.createElement('span');s.className='cf';s.style.background=cols[i%4];s.style.left=x+'px';s.style.top=y+'px';if(i%3==0)s.style.borderRadius='2px';document.body.appendChild(s);const a=Math.random()*Math.PI*2,d=50+Math.random()*(n>20?260:90);s.animate([{transform:'translate(0,0) scale(1)',opacity:1},{transform:'translate('+Math.cos(a)*d+'px,'+(Math.sin(a)*d+60)+'px) rotate('+Math.random()*540+'deg) scale(.4)',opacity:0}],{duration:800+Math.random()*500,easing:'cubic-bezier(.2,.8,.3,1)'}).onfinish=()=>s.remove()}}
-const stages=[[0,'🌱 花苞待開：先從一件小事開始吧'],[1,'🌷 初綻！已經動起來了，繼續加油'],[40,'🌸 盛開中～你今天好有節奏'],[75,'💐 快滿開了！再一點點就完美'],[100,'🎉 滿開！本週本月全部搞定，給自己鼓掌']];
+const stages=[[0,'🌱 花苞待開：先從一件小事開始吧'],[1,'🌷 初綻！已經動起來了，繼續加油'],[40,'🌸 盛開中～你今天好有節奏'],[75,'💐 快滿開了！再一點點就完美'],[100,'🎉 滿開！待辦與本月任務全部搞定，給自己鼓掌']];
 const cheers=['今天也把美麗交給你 ✨','小小進度，累積成大檔期 🌸','先喝口水，再繼續衝 🫖','一次一項，穩穩的就是快 🐢','每一個勾勾都值得慶祝 🎀'];
-function mood(first){const w=Object.keys(wkState).filter(k=>wkState[k]).length,m=Object.keys(moState).filter(k=>moState[k]).length;
- const tot=week.reduce((a,t)=>a+t.length,0)+monthly.length+wkX.length+moX.length,p=(w+m)/tot*100;
+function mood(first,quiet){const m=Object.keys(moState).filter(k=>moState[k]).length;
+ let td=0,tt=0;try{tt=TODOS.length;td=TODOS.filter(x=>x.done).length}catch(e){}
+ const tot=monthly.length+moX.length+tt,p=(m+td)/tot*100;
  let s=stages[0][1];stages.forEach(([t,msg])=>{if(p>=t)s=msg});
- const el=$('#mood');el.textContent=first&&p==0?cheers[Math.floor(Math.random()*cheers.length)]:s;
- el.classList.add('pop');setTimeout(()=>el.classList.remove('pop'),300);return p}
+ const el=$('#mood');if(!(quiet&&p==0))el.textContent=first&&p==0?cheers[Math.floor(Math.random()*cheers.length)]:s;
+ if(!quiet){el.classList.add('pop');setTimeout(()=>el.classList.remove('pop'),300)}return p}
 mood(true);
 document.addEventListener('change',e=>{if(e.target.type!='checkbox')return;if(e.target.checked){const r=e.target.getBoundingClientRect();burst(r.left+9,r.top+9,14)}const p=mood(false);if(p>=100&&e.target.checked)burst(innerWidth/2,innerHeight/3,60)});
 
@@ -1425,12 +1402,17 @@ function renderTodos(){
   if(!Array.isArray(TODOS)||!TODOS.length){
     chipsEl.innerHTML='';
     cntEl.textContent='0 / 0';
+    $('#tdbar').style.width='0%';
+    mood(false,true);
     listEl.innerHTML='<small>目前沒有同步到的 Todo 項目（請確認 <code>workspace_todos</code> 分頁是否有資料，或點選「🔄 同步 Todo」）。</small>';
     return;
   }
 
   const doneCount=TODOS.filter(x=>!!x.done).length;
-  cntEl.textContent=`已完成 ${doneCount} / ${TODOS.length}`;
+  const tdPct=Math.round(doneCount/TODOS.length*100);
+  cntEl.textContent=`已完成 ${doneCount} / ${TODOS.length}（${tdPct}%）${tdPct===100?' 🎉':''}`;
+  $('#tdbar').style.width=tdPct+'%';
+  mood(false,true);
 
   const cats=['全部',...new Set(TODOS.map(x=>x.category||'一般待辦'))];
   if(!cats.includes(activeCat))activeCat='全部';
@@ -1518,11 +1500,16 @@ function renderTodos(){
       }
       const c=l.querySelector('input');
       c.checked=!!item.done;
-      c.onchange=()=>{
-        item.done=c.checked;
+      c.onchange=(ev)=>{
+        ev.stopPropagation();
+        const r=c.getBoundingClientRect(),on=c.checked;
+        item.done=on;
         store.set(CACHE_TODO_KEY,{todos:TODOS,savedAt:Date.now()});
         renderTodos();
-        pushTodoToggle(item.id,c.checked);
+        pushTodoToggle(item.id,on);
+        if(on)burst(r.left+9,r.top+9,14);
+        const p=mood(false);
+        if(p>=100&&on)burst(innerWidth/2,innerHeight/3,60);
       };
 
       const acts=document.createElement('div');
