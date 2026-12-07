@@ -4,7 +4,7 @@
  * 資料：一列＝一則推播。欄位：日期（2026-12-01）、頻道（LINE／FB商家）、主題、文案、設計、狀態、備註
  * 功能：可切換月份、今天標記、點日期看詳細；只在開頁面時讀一次，之後按「🔄 重新讀取」才更新；
  *       資料全部來自試算表（內建的 12 月資料已移除）。
- * 第一版為唯讀：要新增或修改，請直接在試算表編輯。
+ * 可直接在網頁新增、修改、刪除（會寫回試算表）；也可以直接在試算表編輯，再按「🔄 重新讀取」。
  */
 (function () {
   'use strict';
@@ -61,24 +61,114 @@
   nav.append(mk('‹ 上個月', function () { shift(-1); }), lab, mk('下個月 ›', function () { shift(1); }),
     mk('今天', function () { vy = now.getFullYear(); vm = now.getMonth() + 1; selKey = null; redraw(); }),
     mk('🔄 重新讀取', function () { sync(true); }), src, note);
+  const addTop = mk('＋ 新增推播', function () { openForm(null); }); addTop.className = 'btn-p'; addTop.style.cssText = 'padding:6px 12px;font-size:13px';
+  nav.insertBefore(addTop, note);
   const calw = sec.querySelector('.calw') || grid;
   calw.parentNode.insertBefore(nav, calw);
+
+  const iso = function (d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
+  const mkBtn = function (cls, t, fn) { const b = document.createElement('button'); b.type = 'button'; b.className = cls; b.textContent = t; b.onclick = fn; return b; };
 
   function detail(key, d) {
     full.textContent = '';
     const t = document.createElement('b'); t.textContent = (d.getMonth() + 1) + '/' + d.getDate() + '（' + WN[d.getDay()] + '）'; full.appendChild(t);
     const list = byKey[key] || [];
-    if (!list.length) { const s = document.createElement('div'); const sm = document.createElement('small'); sm.textContent = '這天沒有排程'; s.appendChild(sm); full.appendChild(s); return; }
+    if (!list.length) { const s = document.createElement('div'); const sm = document.createElement('small'); sm.textContent = '這天沒有排程'; s.appendChild(sm); full.appendChild(s); }
     list.forEach(function (r) {
-      const row = document.createElement('div'); row.style.margin = '6px 0';
+      const row = document.createElement('div'); row.style.cssText = 'margin:6px 0;display:flex;flex-wrap:wrap;gap:6px;align-items:flex-start;justify-content:space-between';
       const done = /已發布|完成/.test(String(r.status || ''));
       let txt;
       if (isLine(r)) txt = '💚 LINE 推播（' + (d.getDay() === 3 ? '舊客' : '新客') + '）：' + r.title + '｜文案：' + (r.writer || '未填') + '｜設計：' + (r.designer || '未填');
       else txt = '🟦 ' + (String(r.channel || '').replace('FB商家', 'FB／商家') || '其他') + '：' + r.title + (r.writer ? '（' + r.writer + '）' : '') + (r.designer ? '｜設計：' + r.designer : '');
-      row.textContent = (done ? '✅ ' : '') + txt;
+      const tx = document.createElement('span'); tx.style.cssText = 'flex:1 1 220px;min-width:0'; tx.textContent = (done ? '✅ ' : '') + txt;
+      const acts = document.createElement('span'); acts.style.cssText = 'display:flex;gap:6px;flex:none';
+      acts.append(mkBtn('btn-ed', '✏️ 修改', function () { openForm(r); }), mkBtn('btn-rm', '🗑️ 刪除', function () { removeRec(r); }));
+      row.append(tx, acts);
       full.appendChild(row);
       if (r.note) { const n = document.createElement('div'); n.style.cssText = 'margin:0 0 6px 1.4em;color:var(--mute,#666);font-size:13px;white-space:pre-wrap'; n.textContent = '備註：' + r.note; full.appendChild(n); }
     });
+    const add = mkBtn('btn-p', '＋ 在 ' + (d.getMonth() + 1) + '/' + d.getDate() + ' 新增推播', function () { openForm(null, iso(d)); });
+    add.style.cssText = 'margin-top:8px;padding:8px 14px;font-size:14px';
+    full.appendChild(add);
+  }
+
+  // ───────── 新增／修改／刪除（寫回試算表 push_calendar；離線時先排隊，連線後自動補送）─────────
+  const NAMES = (typeof LOGIN_NAMES !== 'undefined' && Array.isArray(LOGIN_NAMES)) ? LOGIN_NAMES : [];
+  let modal = null, editing = null;
+  function buildModal() {
+    const bg = document.createElement('div'); bg.className = 'modal-bg'; bg.id = 'pcModal';
+    bg.setAttribute('role', 'dialog'); bg.setAttribute('aria-modal', 'true');
+    const box = document.createElement('div'); box.className = 'modal'; box.style.maxWidth = '520px';
+    const hdr = document.createElement('div'); hdr.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px';
+    const h = document.createElement('b'); h.id = 'pcTitle'; h.style.fontSize = '16px';
+    hdr.append(h, mkBtn('btn-c', '✕ 關閉', function () { closeForm(); }));
+    const form = document.createElement('div'); form.style.cssText = 'display:grid;gap:8px;grid-template-columns:minmax(0,1fr) minmax(0,1fr)';
+    const fld = function (id, label, el, span) {
+      const w = document.createElement('label'); w.style.cssText = 'display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--mute,#666)' + (span ? ';grid-column:1/-1' : '');
+      el.id = id; el.style.cssText = 'font:inherit;font-size:15px;padding:8px 10px;border:1px solid var(--lav,#ccc);border-radius:10px;background:var(--bg,#fff);color:var(--ink,#333);width:100%;box-sizing:border-box';
+      w.append(document.createTextNode(label), el); form.appendChild(w); return el;
+    };
+    const inp = function (type, ph, max) { const i = document.createElement('input'); i.type = type; if (ph) i.placeholder = ph; if (max) i.maxLength = max; return i; };
+    const mkList = function (id, vals) { const dl = document.createElement('datalist'); dl.id = id; vals.forEach(function (v) { const o = document.createElement('option'); o.value = v; dl.appendChild(o); }); return dl; };
+    fld('pcDate', '日期（必填）', inp('date'));
+    fld('pcChannel', '頻道', inp('text', 'LINE／FB商家／其他', 20)).setAttribute('list', 'pcChList');
+    fld('pcTitleIn', '主題／內容（必填）', inp('text', '例如：韓肉（12U）1288', 200), true);
+    fld('pcWriter', '文案', inp('text', '負責人', 30)).setAttribute('list', 'pcNames');
+    fld('pcDesigner', '設計', inp('text', '負責人', 30)).setAttribute('list', 'pcNames');
+    const st = document.createElement('select');
+    [['', '待處理'], ['已發布', '已發布']].forEach(function (v) { const o = document.createElement('option'); o.value = v[0]; o.textContent = v[1]; st.appendChild(o); });
+    fld('pcStatus', '狀態', st, true);
+    const nt = document.createElement('textarea'); nt.rows = 3; nt.maxLength = 500; nt.placeholder = '備註（可換行）';
+    fld('pcNote', '備註', nt, true);
+    form.append(mkList('pcChList', ['LINE', 'FB商家', 'IG', 'Google商家']), mkList('pcNames', NAMES));
+    const err = document.createElement('div'); err.id = 'pcErr'; err.setAttribute('role', 'alert'); err.style.cssText = 'color:#c62828;font-size:13px;min-height:16px;margin-top:6px';
+    const ft = document.createElement('div'); ft.style.cssText = 'display:flex;gap:8px;justify-content:flex-end;margin-top:6px';
+    ft.append(mkBtn('btn-c', '取消', function () { closeForm(); }), mkBtn('btn-p', '💾 儲存', function () { saveForm(); }));
+    box.append(hdr, form, err, ft); bg.appendChild(box); document.body.appendChild(bg);
+    bg.addEventListener('mousedown', function (e) { if (e.target === bg) closeForm(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && bg.classList.contains('open')) closeForm(); });
+    box.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.isComposing && e.target.tagName === 'INPUT') { e.preventDefault(); saveForm(); } });
+    return bg;
+  }
+  const $m = function (id) { return modal.querySelector('#' + id); };
+  function openForm(rec, dateStr) {
+    if (!modal) modal = buildModal();
+    editing = rec || null;
+    $m('pcTitle').textContent = rec ? '✏️ 修改推播' : '＋ 新增推播';
+    const dt = rec ? parseDate(rec.date) : null;
+    const sel = selKey ? selKey.replace(/^(\d+)-(\d+)\/(\d+)$/, function (_, y, m, d) { return y + '-' + pad(m) + '-' + pad(d); }) : '';
+    $m('pcDate').value = rec ? (dt ? dt.y + '-' + pad(dt.m) + '-' + pad(dt.d) : '') : (dateStr || sel);
+    $m('pcChannel').value = rec ? (rec.channel || '') : 'LINE';
+    $m('pcTitleIn').value = rec ? (rec.title || '') : '';
+    $m('pcWriter').value = rec ? (rec.writer || '') : '';
+    $m('pcDesigner').value = rec ? (rec.designer || '') : '';
+    $m('pcStatus').value = rec && /已發布|完成/.test(String(rec.status || '')) ? '已發布' : '';
+    $m('pcNote').value = rec ? (rec.note || '') : '';
+    $m('pcErr').textContent = '';
+    modal.classList.add('open'); document.body.style.overflow = 'hidden';
+    setTimeout(function () { $m('pcTitleIn').focus(); }, 0);
+  }
+  function closeForm() { if (modal) { modal.classList.remove('open'); document.body.style.overflow = ''; } editing = null; }
+  function saveForm() {
+    const date = $m('pcDate').value, title = $m('pcTitleIn').value.trim(), err = $m('pcErr');
+    if (!date) { err.textContent = '請選擇日期'; $m('pcDate').focus(); return; }
+    if (!title) { err.textContent = '請填寫主題／內容'; $m('pcTitleIn').focus(); return; }
+    const rec = {
+      date: date, channel: $m('pcChannel').value.trim() || 'LINE', title: title,
+      writer: $m('pcWriter').value.trim(), designer: $m('pcDesigner').value.trim(),
+      status: $m('pcStatus').value, note: $m('pcNote').value.trim()
+    };
+    if (editing) rec.id = editing.id;
+    const dt = parseDate(date);
+    if (dt) { vy = dt.y; vm = dt.m; selKey = keyOf(dt.y, dt.m, dt.d); }        // 跳到剛儲存的那一天
+    Pushes.upsert(rec);                                                          // 先更新畫面，背景寫回試算表
+    closeForm();
+    note.textContent = '✅ 已儲存「' + title + '」（寫回試算表中）';
+  }
+  function removeRec(r) {
+    if (!confirm('確定要刪除這則推播嗎？\n' + (r.date || '') + '　' + (r.title || ''))) return;
+    Pushes.remove(r.id);
+    note.textContent = '🗑️ 已刪除「' + (r.title || '') + '」（寫回試算表中）';
   }
 
   function redraw() {
