@@ -10,8 +10,24 @@ const SK = 'vigor_session';
 const EYE = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>';
 const EYE_OFF = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.94 10.94 0 0 1 12 19c-7 0-11-7-11-7a19.8 19.8 0 0 1 5.06-5.94"/><path d="M9.9 4.24A10.9 10.9 0 0 1 12 5c7 0 11 7 11 7a19.7 19.7 0 0 1-3.17 4.19"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
 const LOGIN_MSG = {
-  invalid: '姓名或密碼不正確', locked: '登入錯誤次數過多，請 10 分鐘後再試',
-  too_short: '新密碼至少 12 個字元', same: '新密碼不能和舊密碼相同'
+  invalid: '姓名或密碼不正確', locked: '錯誤次數過多，已暫時鎖定，請 10 分鐘後再試',
+  too_short: '新密碼至少 12 個字元', same: '新密碼不能和舊密碼相同',
+  wait: '申請太頻繁，請 2 分鐘後再試', code_invalid: '驗證碼錯誤或已過期，請重新取得驗證碼',
+  unauthorized: '登入已失效，請重新登入', must_change: '請先設定新密碼', no_session: '請先登入',
+  network: '連線失敗，請檢查網路後再試',
+  bad_response: '伺服器回應異常，請稍後再試（若剛更新過 Apps Script，請確認已部署成新版本）',
+  timeout: '伺服器回應太慢。如果你剛送出的是改密碼／重設密碼，可能已經成功，請先回到登入畫面用新密碼試試'
+};
+// 視窗的四種模式：login 登入／change 改密碼（含第一次換臨時密碼）／forgot1 寄驗證碼／forgot2 輸入驗證碼
+const MODES = {
+  login:   { title: '維格行銷工作台｜登入', msg: '請選擇你的名字並輸入個人密碼。', pw: '密碼', auto: 'current-password', pw2: false, code: false,
+             btn: '登入', busy: '登入中', links: [['忘記密碼？', 'forgot1'], ['修改密碼', 'change']] },
+  change:  { title: '修改密碼', msg: '請輸入目前的密碼與新密碼。新密碼至少 12 個字元，請勿與其他網站相同。', pw: '目前的密碼', auto: 'current-password', pw2: true, code: false,
+             btn: '設定新密碼並進入', busy: '設定中', links: [['← 回到登入', 'login'], ['忘記密碼？', 'forgot1']] },
+  forgot1: { title: '忘記密碼', msg: '請選擇你的名字，系統會寄一組 6 位數驗證碼到你登記的信箱；如果管理者還沒登記你的信箱，會改為通知管理者協助重設。', pw: '', auto: '', pw2: false, code: false,
+             btn: '寄送驗證碼', busy: '寄送中', links: [['← 回到登入', 'login'], ['我已經有驗證碼', 'forgot2']] },
+  forgot2: { title: '輸入驗證碼', msg: '請到信箱收驗證碼（15 分鐘內有效，也請看看垃圾郵件匣），再設定新密碼。', pw: '', auto: '', pw2: true, code: true,
+             btn: '重設密碼並進入', busy: '重設中', links: [['← 回到登入', 'login'], ['重新寄送驗證碼', 'forgot1']] }
 };
 
 const Api = {
@@ -35,58 +51,90 @@ const Api = {
     location.reload();
   },
 
+  fail(code, reason) { const e = new Error(LOGIN_MSG[code] || code); e.code = code; if (reason) e.reason = reason; return e; },
+
   async post(body, noAuth) {
     const s = Api.session();
-    if (!noAuth && !s) { Api.showLogin(); throw new Error('請先登入'); }
-    // 用 text/plain 可避免 CORS 預檢；不用 no-cors，才讀得到成功／失敗結果
-    const res = await fetch(API_CONFIG.url, {
-      method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify(Object.assign({ token: s && s.token }, body))
-    });
-    const j = await res.json();
+    if (!noAuth && !s) { Api.ensureLogin('login'); throw Api.fail('no_session'); }
+    const used = s && s.token;
+    const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = ctl ? setTimeout(function () { ctl.abort(); }, 90000) : 0;
+    let j;
+    try {
+      // 用 text/plain 可避免 CORS 預檢；不用 no-cors，才讀得到成功／失敗結果
+      const res = await fetch(API_CONFIG.url, {
+        method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(Object.assign({}, noAuth ? {} : { token: used }, body)),
+        signal: ctl ? ctl.signal : undefined
+      });
+      j = await res.json();
+    } catch (err) {
+      throw Api.fail(err && err.name === 'AbortError' ? 'timeout' : err instanceof SyntaxError ? 'bad_response' : 'network');
+    } finally { clearTimeout(timer); }
     if (!j.ok) {
-      if (j.error === 'unauthorized') { try { localStorage.removeItem(SK); } catch (e) {} Api.showLogin(false, true); }
-      else if (j.error === 'must_change') Api.showLogin(true);
-      const e = new Error(j.error || 'API error'); e.code = j.error; throw e;
+      if (j.error === 'unauthorized') {
+        try { const cur = Api.session(); if (cur && cur.token === used) localStorage.removeItem(SK); } catch (e) {}  // 只清掉「這次失敗的那張」，不誤刪剛登入取得的新通行證
+        Api.ensureLogin('login');
+      } else if (j.error === 'must_change') {
+        Api.ensureLogin('change', { forced: true, name: s && s.name });
+      }
+      throw Api.fail(j.error || 'API error', j.reason);
     }
     return j;
   },
   list(table, since) { return Api.post({ action: 'list', table: table, since: since || '' }); },
   write(ops) { return Api.post({ action: 'ops', ops: ops }); },
 
-  // ───── 登入／改密碼視窗 ─────
-  pendingChange: false,                  // 已用臨時密碼登入、但還沒改密碼
+  // ───── 登入視窗 ─────
   loginOpen() { const b = document.getElementById('vgLogin'); return !!b && b.style.display === 'flex'; },
 
-  showLogin(changeMode, force) {
-    if (changeMode) Api.pendingChange = true;
-    else if (force || !Api.session()) Api.pendingChange = false;
-    const mode = Api.pendingChange ? 'change' : 'login';
+  // 使用者主動開啟／切換（會重設欄位）。相容舊呼叫 showLogin()。
+  showLogin(mode, force, opts) {
+    if (typeof mode !== 'string' || !MODES[mode]) mode = 'login';
     const bg = document.getElementById('vgLogin') || Api.buildLogin();
-    // 視窗已開、模式沒變：背景同步重複呼叫時，不要清掉使用者正在輸入的內容
-    if (bg.style.display === 'flex' && bg.dataset.mode === mode) return;
-    bg.dataset.mode = mode;
-    bg.style.display = 'flex';
-    Api.applyMode(bg);
+    if (bg.style.display === 'flex' && bg.dataset.mode === mode && !force) return;
+    Api.setMode(mode, opts, bg);
+  },
+  // 背景請求（同步、輪詢）要求登入：視窗已經開著就完全不動，絕不能清掉使用者正在輸入的內容或切換畫面
+  ensureLogin(mode, opts) { if (Api.loginOpen()) return; Api.setMode(mode || 'login', opts); },
+  setMode(mode, opts, bg) {
+    bg = bg || document.getElementById('vgLogin') || Api.buildLogin();
+    bg.dataset.mode = mode; bg.style.display = 'flex';
+    Api.applyMode(bg, opts || {});
   },
 
-  applyMode(bg) {
-    const q = function (id) { return bg.querySelector(id); }, ch = bg.dataset.mode === 'change';
-    q('#vgT').textContent = ch ? '請先設定你自己的密碼' : '維格行銷工作台｜登入';
-    q('#vgM').textContent = ch ? '第一次登入需更換臨時密碼，新密碼至少 12 個字元，請勿與其他網站相同。' : '請選擇你的名字並輸入個人密碼。';
-    q('#vgN').style.display = ch ? 'none' : '';
-    q('#vgP').placeholder = ch ? '目前的臨時密碼' : '密碼';
-    q('#vgP').autocomplete = ch ? 'off' : 'current-password';
-    q('#vgP2').parentNode.style.display = ch ? '' : 'none';
+  applyMode(bg, opts) {
+    const q = function (id) { return bg.querySelector(id); }, mode = bg.dataset.mode, cfg = MODES[mode];
+    let title = cfg.title, msg = cfg.msg, pwPh = cfg.pw;
+    if (mode === 'change' && opts.forced) {
+      title = '請先設定你自己的密碼';
+      msg = '第一次登入需要先換掉臨時密碼。新密碼至少 12 個字元，請勿與其他網站相同。';
+      pwPh = '目前的臨時密碼';
+    }
+    q('#vgT').textContent = title; q('#vgM').textContent = msg;
+    if (opts.name && LOGIN_NAMES.indexOf(opts.name) >= 0) q('#vgN').value = opts.name;
+    q('#vgC').style.display = cfg.code ? '' : 'none'; q('#vgC').value = '';
+    q('#vgP').parentNode.style.display = cfg.pw ? '' : 'none';
+    q('#vgP').placeholder = pwPh; q('#vgP').autocomplete = cfg.auto || 'off';
+    q('#vgP2').parentNode.style.display = cfg.pw2 ? '' : 'none';
     ['#vgP', '#vgP2'].forEach(function (id) {            // 回到「隱藏密碼」
       q(id).value = ''; q(id).type = 'password';
       const eye = q(id).parentNode.querySelector('.vgeye');
       eye.innerHTML = EYE; eye.setAttribute('aria-label', '顯示密碼'); eye.setAttribute('aria-pressed', 'false');
     });
-    q('#vgE').textContent = ''; q('#vgS').textContent = '';
+    if (opts.oldPw) q('#vgP').value = opts.oldPw;
+    const links = q('#vgL'); links.textContent = '';
+    cfg.links.forEach(function (l) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'vgl'; b.textContent = l[0]; b.dataset.go = l[1];
+      links.appendChild(b);
+    });
+    q('#vgE').textContent = opts.error || ''; q('#vgS').textContent = opts.notice || '';
     bg.dataset.busy = '0';
-    ['#vgN', '#vgP', '#vgP2', '#vgB'].forEach(function (id) { q(id).disabled = false; });
-    q('#vgB').textContent = ch ? '設定新密碼並進入' : '登入';
+    ['#vgN', '#vgC', '#vgP', '#vgP2', '#vgB'].forEach(function (id) { q(id).disabled = false; });
+    q('#vgB').textContent = cfg.btn;
+    const target = cfg.code ? '#vgC' : (cfg.pw2 && opts.oldPw) ? '#vgP2' : cfg.pw ? '#vgP' : null;
+    if (target) setTimeout(function () { try { q(target).focus(); } catch (e) {} }, 0);
   },
 
   buildLogin() {
@@ -100,6 +148,8 @@ const Api = {
         '#vgLogin .vgeye{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:none;' +
         'color:var(--mute,#666);cursor:pointer;padding:8px;line-height:0;border-radius:8px}' +
         '#vgLogin .vgeye:hover{background:var(--accbg,#eee)}' +
+        '#vgLogin #vgL{display:flex;justify-content:space-between;gap:8px;margin-top:10px}' +
+        '#vgLogin .vgl{border:0;background:none;color:var(--acc,#800020);cursor:pointer;font-size:13px;padding:6px 2px;text-decoration:underline}' +
         '#vgLogin button:disabled,#vgLogin input:disabled,#vgLogin select:disabled{opacity:.65;cursor:not-allowed}' +
         '.vgSpin{display:inline-block;width:14px;height:14px;border:2px solid rgba(255,255,255,.45);border-top-color:#fff;' +
         'border-radius:50%;animation:vgspin .7s linear infinite;vertical-align:-2px;margin-right:6px}' +
@@ -109,16 +159,18 @@ const Api = {
     const bg = document.createElement('div');
     bg.id = 'vgLogin';
     bg.style.cssText = 'position:fixed;inset:0;background:rgba(58,31,63,.72);display:none;align-items:center;' +
-      'justify-content:center;z-index:1002;padding:16px';
+      'justify-content:center;z-index:1002;padding:16px;overflow:auto';
     bg.innerHTML = '<div style="background:var(--card,#fff);color:var(--ink,#333);border-radius:16px;padding:18px;max-width:380px;width:100%" role="dialog" aria-modal="true">' +
       '<h3 id="vgT" style="margin:0 0 6px;color:var(--acc,#800020);font-size:18px"></h3>' +
       '<div id="vgM" style="font-size:13px;color:var(--mute,#666);margin-bottom:8px"></div>' +
-      '<select id="vgN"></select>' +
+      '<select id="vgN" aria-label="姓名"></select>' +
+      '<input id="vgC" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="6 位數驗證碼">' +
       '<div class="vgw"><input id="vgP" type="password"><button type="button" class="vgeye"></button></div>' +
       '<div class="vgw"><input id="vgP2" type="password" autocomplete="new-password" placeholder="新密碼（至少 12 個字元）"><button type="button" class="vgeye"></button></div>' +
       '<div id="vgE" role="alert" style="color:#c62828;font-size:13px;min-height:18px;margin:4px 0"></div>' +
       '<div id="vgS" role="status" style="color:var(--mute,#666);font-size:13px;min-height:18px;margin:0 0 6px"></div>' +
-      '<button id="vgB" type="button" class="btn-p" style="width:100%;padding:11px;font-size:15px"></button></div>';
+      '<button id="vgB" type="button" class="btn-p" style="width:100%;padding:11px;font-size:15px"></button>' +
+      '<div id="vgL"></div></div>';
     document.body.appendChild(bg);
 
     const q = function (id) { return bg.querySelector(id); };
@@ -137,34 +189,58 @@ const Api = {
         inp.focus();
       };
     });
+    // 下方的切換連結（忘記密碼、修改密碼、回到登入…）：保留已選的姓名
+    q('#vgL').addEventListener('click', function (e) {
+      const go = e.target && e.target.dataset && e.target.dataset.go;
+      if (go && bg.dataset.busy !== '1') Api.setMode(go, { name: q('#vgN').value }, bg);
+    });
 
     const setBusy = function (on) {
       bg.dataset.busy = on ? '1' : '0';
-      const ch = bg.dataset.mode === 'change';
-      ['#vgN', '#vgP', '#vgP2', '#vgB'].forEach(function (id) { q(id).disabled = on; });
-      q('#vgS').textContent = on ? (ch ? '設定新密碼中，請稍候…' : '登入中，請稍候…') : '';
-      q('#vgB').innerHTML = on ? '<span class="vgSpin"></span>' + (ch ? '設定中…' : '登入中…') : (ch ? '設定新密碼並進入' : '登入');
+      const cfg = MODES[bg.dataset.mode];
+      ['#vgN', '#vgC', '#vgP', '#vgP2', '#vgB'].forEach(function (id) { q(id).disabled = on; });
+      q('#vgS').textContent = on ? cfg.busy + '，請稍候…' : '';
+      q('#vgB').innerHTML = on ? '<span class="vgSpin"></span>' + cfg.busy + '…' : cfg.btn;
     };
+    const err = function (t) { q('#vgE').textContent = t; };
     const submit = async function () {
       if (bg.dataset.busy === '1') return;                               // 防止連點重複送出
-      const mode = bg.dataset.mode;
-      q('#vgE').textContent = '';
+      const mode = bg.dataset.mode, name = q('#vgN').value;
+      const pw = q('#vgP').value, pw2 = q('#vgP2').value, code = q('#vgC').value.trim();
+      err('');
+      // 先在前端擋掉明顯的輸入錯誤，省下一次很慢的伺服器往返
+      if ((mode === 'login' || mode === 'change') && !pw) return err('請輸入密碼');
+      if (mode === 'forgot2' && !/^\d{6}$/.test(code)) return err('請輸入信裡的 6 位數驗證碼');
+      if ((mode === 'change' || mode === 'forgot2') && pw2.length < 12) return err(LOGIN_MSG.too_short);
+      if (mode === 'change' && pw === pw2) return err(LOGIN_MSG.same);
       setBusy(true);
       let keepBusy = false;
       try {
-        if (mode === 'change') {
-          const r = await Api.post({ action: 'change_password', oldPassword: q('#vgP').value, newPassword: q('#vgP2').value });
-          Api.pendingChange = false; Api.save(r.token, r.name);
-          keepBusy = true; q('#vgS').textContent = '設定完成，載入中…'; Api.afterLogin();
-        } else {
-          const name = q('#vgN').value, pw = q('#vgP').value;
+        if (mode === 'login') {
           const r = await Api.post({ action: 'login', name: name, password: pw }, true);
+          if (r.mustChange) { setBusy(false); Api.setMode('change', { forced: true, name: name, oldPw: pw }, bg); return; }
           Api.save(r.token, r.name);
-          if (r.mustChange) { setBusy(false); Api.showLogin(true); q('#vgP').value = pw; q('#vgP2').focus(); }
-          else { keepBusy = true; q('#vgS').textContent = '登入成功，載入中…'; Api.afterLogin(); }
+          keepBusy = true; q('#vgS').textContent = '登入成功，載入中…'; Api.afterLogin();
+        } else if (mode === 'change') {
+          const r = await Api.post({ action: 'change_password', name: name, oldPassword: pw, newPassword: pw2 }, true);
+          Api.save(r.token, r.name);
+          keepBusy = true; q('#vgS').textContent = '設定完成，載入中…'; Api.afterLogin();
+        } else if (mode === 'forgot1') {
+          await Api.post({ action: 'forgot_request', name: name }, true);
+          setBusy(false);
+          Api.setMode('forgot2', { name: name, notice: '已送出申請。若你的信箱已登記，驗證碼會在 1～2 分鐘內寄到；若沒有登記信箱，已通知管理者協助重設。' }, bg);
+          return;
+        } else {
+          const r = await Api.post({ action: 'forgot_confirm', name: name, code: code, newPassword: pw2 }, true);
+          Api.save(r.token, r.name);
+          keepBusy = true; q('#vgS').textContent = '重設完成，載入中…'; Api.afterLogin();
         }
       } catch (e) {
-        q('#vgE').textContent = LOGIN_MSG[e.code] || ('失敗：' + e.message);
+        let t = LOGIN_MSG[e.code] || ('失敗：' + e.message);
+        if (e.code === 'invalid' && mode === 'change') t = '目前的密碼不正確。如果你已經設定過新密碼，請回到登入畫面改用新密碼登入。';
+        // 這四個動作不需要通行證；若伺服器仍回 unauthorized，代表 Apps Script 還是舊版
+        if (e.code === 'unauthorized') t = '伺服器版本與網站不一致（Apps Script 可能還是舊版），請管理者重新部署新版本' + (e.reason ? '（代碼：' + e.reason + '）' : '');
+        err(t);
       }
       if (!keepBusy) setBusy(false);
     };
