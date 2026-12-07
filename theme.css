@@ -62,3 +62,9 @@
   .card:hover,.day:hover,details:hover{box-shadow:0 6px 16px rgba(128,0,32,.16)}
   .lcard:hover{box-shadow:0 6px 14px rgba(128,0,32,.14)}
 }
+
+/* 頂部並排：維格標題區（左）＋本月檔期（右）；手機與窄螢幕自動上下堆疊 */
+.topgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-bottom:16px;align-items:stretch}
+.topgrid>.hero,.topgrid>.campnow{margin:0;min-width:0}
+.topgrid>.campnow{display:flex;flex-direction:column;justify-content:center;overflow-wrap:anywhere}
+@media (max-width:900px){.topgrid{grid-template-columns:1fr;gap:12px}}
