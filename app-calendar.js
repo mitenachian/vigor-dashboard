@@ -61,7 +61,7 @@
   nav.append(mk('‹ 上個月', function () { shift(-1); }), lab, mk('下個月 ›', function () { shift(1); }),
     mk('今天', function () { vy = now.getFullYear(); vm = now.getMonth() + 1; selKey = null; redraw(); }),
     mk('🔄 重新讀取', function () { sync(true); }), src, note);
-  const addTop = mk('＋ 新增推播', function () { openForm(null); }); addTop.className = 'btn-p'; addTop.style.cssText = 'padding:6px 12px;font-size:13px';
+  const addTop = mk('＋ 新增計劃', function () { openForm(null); }); addTop.className = 'btn-p'; addTop.style.cssText = 'padding:6px 12px;font-size:13px';
   nav.insertBefore(addTop, note);
   const calw = sec.querySelector('.calw') || grid;
   calw.parentNode.insertBefore(nav, calw);
@@ -87,7 +87,7 @@
       full.appendChild(row);
       if (r.note) { const n = document.createElement('div'); n.style.cssText = 'margin:0 0 6px 1.4em;color:var(--mute,#666);font-size:13px;white-space:pre-wrap'; n.textContent = '備註：' + r.note; full.appendChild(n); }
     });
-    const add = mkBtn('btn-p', '＋ 在 ' + (d.getMonth() + 1) + '/' + d.getDate() + ' 新增推播', function () { openForm(null, iso(d)); });
+    const add = mkBtn('btn-p', '＋ 在 ' + (d.getMonth() + 1) + '/' + d.getDate() + ' 新增計劃', function () { openForm(null, iso(d)); });
     add.style.cssText = 'margin-top:8px;padding:8px 14px;font-size:14px';
     full.appendChild(add);
   }
@@ -111,7 +111,9 @@
     const inp = function (type, ph, max) { const i = document.createElement('input'); i.type = type; if (ph) i.placeholder = ph; if (max) i.maxLength = max; return i; };
     const mkList = function (id, vals) { const dl = document.createElement('datalist'); dl.id = id; vals.forEach(function (v) { const o = document.createElement('option'); o.value = v; dl.appendChild(o); }); return dl; };
     fld('pcDate', '日期（必填）', inp('date'));
-    fld('pcChannel', '頻道', inp('text', 'LINE／FB商家／其他', 20)).setAttribute('list', 'pcChList');
+    const ch = document.createElement('select');
+    [['FB商家', 'FB／商家'], ['LINE', 'LINE']].forEach(function (v) { const o = document.createElement('option'); o.value = v[0]; o.textContent = v[1]; ch.appendChild(o); });
+    fld('pcChannel', '頻道', ch);
     fld('pcTitleIn', '主題／內容（必填）', inp('text', '例如：韓肉（12U）1288', 200), true);
     fld('pcWriter', '文案', inp('text', '負責人', 30)).setAttribute('list', 'pcNames');
     fld('pcDesigner', '設計', inp('text', '負責人', 30)).setAttribute('list', 'pcNames');
@@ -120,7 +122,7 @@
     fld('pcStatus', '狀態', st, true);
     const nt = document.createElement('textarea'); nt.rows = 3; nt.maxLength = 500; nt.placeholder = '備註（可換行）';
     fld('pcNote', '備註', nt, true);
-    form.append(mkList('pcChList', ['LINE', 'FB商家', 'IG', 'Google商家']), mkList('pcNames', NAMES));
+    form.append(mkList('pcNames', NAMES));
     const err = document.createElement('div'); err.id = 'pcErr'; err.setAttribute('role', 'alert'); err.style.cssText = 'color:#c62828;font-size:13px;min-height:16px;margin-top:6px';
     const ft = document.createElement('div'); ft.style.cssText = 'display:flex;gap:8px;justify-content:flex-end;margin-top:6px';
     ft.append(mkBtn('btn-c', '取消', function () { closeForm(); }), mkBtn('btn-p', '💾 儲存', function () { saveForm(); }));
@@ -134,11 +136,16 @@
   function openForm(rec, dateStr) {
     if (!modal) modal = buildModal();
     editing = rec || null;
-    $m('pcTitle').textContent = rec ? '✏️ 修改推播' : '＋ 新增推播';
+    $m('pcTitle').textContent = rec ? '✏️ 修改計劃' : '＋ 新增計劃';
     const dt = rec ? parseDate(rec.date) : null;
     const sel = selKey ? selKey.replace(/^(\d+)-(\d+)\/(\d+)$/, function (_, y, m, d) { return y + '-' + pad(m) + '-' + pad(d); }) : '';
     $m('pcDate').value = rec ? (dt ? dt.y + '-' + pad(dt.m) + '-' + pad(dt.d) : '') : (dateStr || sel);
-    $m('pcChannel').value = rec ? (rec.channel || '') : 'LINE';
+    const chSel = $m('pcChannel'), chv = rec ? String(rec.channel || '').trim() : 'LINE';
+    Array.prototype.slice.call(chSel.options).forEach(function (o) { if (o.dataset.tmp) chSel.removeChild(o); });
+    if (chv && !Array.prototype.some.call(chSel.options, function (o) { return o.value === chv; })) {   // 舊資料若是其他頻道（如 IG）仍保留，避免被改掉
+      const o = document.createElement('option'); o.value = chv; o.textContent = chv; o.dataset.tmp = '1'; chSel.appendChild(o);
+    }
+    chSel.value = chv || 'FB商家';
     $m('pcTitleIn').value = rec ? (rec.title || '') : '';
     $m('pcWriter').value = rec ? (rec.writer || '') : '';
     $m('pcDesigner').value = rec ? (rec.designer || '') : '';
@@ -154,7 +161,7 @@
     if (!date) { err.textContent = '請選擇日期'; $m('pcDate').focus(); return; }
     if (!title) { err.textContent = '請填寫主題／內容'; $m('pcTitleIn').focus(); return; }
     const rec = {
-      date: date, channel: $m('pcChannel').value.trim() || 'LINE', title: title,
+      date: date, channel: $m('pcChannel').value || 'LINE', title: title,
       writer: $m('pcWriter').value.trim(), designer: $m('pcDesigner').value.trim(),
       status: $m('pcStatus').value, note: $m('pcNote').value.trim()
     };
