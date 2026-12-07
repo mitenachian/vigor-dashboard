@@ -1,44 +1,109 @@
-/* api.js｜前端資料層：所有跟 Apps Script 的溝通都只經過這個檔案
+/* api.js｜前端資料層＋個人登入：所有跟 Apps Script 的溝通都只經過這個檔案
  * 之後若改用 Supabase 等資料庫，只要改這裡，其他畫面程式不用動。
  */
 const API_CONFIG = {
-  url: 'https://script.google.com/macros/s/AKfycbyG6L_RPM0U2FK5K6FduUtkuPlwz1e_UmdtsIEjfZsPt-z3m7Fid45fSjjnRfBifX40/exec',
-  token: 'vg-8f3k29xQ7mZp41aLw00'
+  url: 'https://script.google.com/macros/s/AKfycbyG6L_RPM0U2FK5K6FduUtkuPlwz1e_UmdtsIEjfZsPt-z3m7Fid45fSjjnRfBifX40/exec'   // 不再需要 token，改由每人登入取得通行證
+};
+window.VIGOR_AUTH = true;                                  // 告訴其他檔案：目前是「個人登入」模式
+const LOGIN_NAMES = ['雅', '魚', '櫻', '熙', 'A', '幼', '曾', '海', '君', '瓅', '曼'];
+const SK = 'vigor_session';
+const LOGIN_MSG = {
+  invalid: '姓名或密碼不正確', locked: '登入錯誤次數過多，請 10 分鐘後再試',
+  too_short: '新密碼至少 12 個字元', same: '新密碼不能和舊密碼相同'
 };
 
 const Api = {
-  user() {
+  session() {
+    try { const s = JSON.parse(localStorage.getItem(SK)); return s && s.token && s.exp > Date.now() ? s : null; }
+    catch (e) { return null; }
+  },
+  save(token, name) {
     try {
-      let u = localStorage.getItem('vigor_user');
-      if (!u) {
-        u = (prompt('請輸入你的名字（用來記錄是誰修改的）') || '').trim() || '匿名';
-        localStorage.setItem('vigor_user', u);
-      }
-      return u;
-    } catch (e) { return '匿名'; }
+      localStorage.setItem(SK, JSON.stringify({ token: token, name: name, exp: Date.now() + 7 * 864e5 - 36e5 }));
+      localStorage.setItem('vigor_user', name);            // 讓「我的提醒」等功能知道是誰
+    } catch (e) {}
+  },
+  afterLogin() { location.reload(); },
+  logout() {
+    if (!confirm('要登出嗎？尚未送出的修改會被清除。')) return;
+    try {
+      Object.keys(localStorage).filter(function (k) { return /^vigor_(tbl|q)_|^vigor_(session|user)$/.test(k); })
+        .forEach(function (k) { localStorage.removeItem(k); });
+    } catch (e) {}
+    location.reload();
   },
 
-  async list(table, since) {
-    const u = new URL(API_CONFIG.url);
-    u.searchParams.set('table', table);
-    u.searchParams.set('token', API_CONFIG.token);
-    if (since) u.searchParams.set('since', since);
-    const res = await fetch(u.toString(), { cache: 'no-store' });
-    const j = await res.json();
-    if (!j.ok) throw new Error(j.error || 'API error');
-    return j;
-  },
-
-  // 用 text/plain 可避免 CORS 預檢；且不用 no-cors，所以讀得到成功/失敗結果
-  async write(ops) {
+  async post(body, noAuth) {
+    const s = Api.session();
+    if (!noAuth && !s) { Api.showLogin(); throw new Error('請先登入'); }
+    // 用 text/plain 可避免 CORS 預檢；不用 no-cors，才讀得到成功／失敗結果
     const res = await fetch(API_CONFIG.url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ token: API_CONFIG.token, user: Api.user(), ops })
+      method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(Object.assign({ token: s && s.token }, body))
     });
     const j = await res.json();
-    if (!j.ok) throw new Error(j.error || 'API error');
+    if (!j.ok) {
+      if (j.error === 'unauthorized') { try { localStorage.removeItem(SK); } catch (e) {} Api.showLogin(); }
+      else if (j.error === 'must_change') Api.showLogin(true);
+      const e = new Error(j.error || 'API error'); e.code = j.error; throw e;
+    }
     return j;
+  },
+  list(table, since) { return Api.post({ action: 'list', table: table, since: since || '' }); },
+  write(ops) { return Api.post({ action: 'ops', ops: ops }); },
+
+  // ───── 登入／改密碼視窗 ─────
+  showLogin(changeMode) {
+    let bg = document.getElementById('vgLogin');
+    if (!bg) {
+      bg = document.createElement('div');
+      bg.id = 'vgLogin';
+      bg.style.cssText = 'position:fixed;inset:0;background:rgba(58,31,63,.72);display:flex;align-items:center;' +
+        'justify-content:center;z-index:1002;padding:16px';
+      bg.innerHTML = '<div style="background:var(--card,#fff);color:var(--ink,#333);border-radius:16px;padding:18px;max-width:380px;width:100%">' +
+        '<h3 id="vgT" style="margin:0 0 6px;color:var(--acc,#800020);font-size:18px"></h3>' +
+        '<div id="vgM" style="font-size:13px;color:var(--mute,#666);margin-bottom:8px"></div>' +
+        '<select id="vgN" style="width:100%;padding:10px;margin:4px 0;font-size:16px"></select>' +
+        '<input id="vgP" type="password" style="width:100%;padding:10px;margin:4px 0;font-size:16px">' +
+        '<input id="vgP2" type="password" autocomplete="new-password" placeholder="新密碼（至少 12 個字元）" style="width:100%;padding:10px;margin:4px 0;font-size:16px">' +
+        '<div id="vgE" style="color:#c62828;font-size:13px;min-height:18px;margin:4px 0"></div>' +
+        '<button id="vgB" type="button" class="btn-p" style="width:100%;padding:11px;font-size:15px">登入</button></div>';
+      document.body.appendChild(bg);
+      const sel = bg.querySelector('#vgN');
+      LOGIN_NAMES.forEach(function (n) { const o = document.createElement('option'); o.value = o.textContent = n; sel.appendChild(o); });
+      try { const last = localStorage.getItem('vigor_user'); if (last && LOGIN_NAMES.indexOf(last) >= 0) sel.value = last; } catch (e) {}
+      let tmpPw = '';
+      const q = function (id) { return bg.querySelector(id); };
+      const submit = async function () {
+        q('#vgE').textContent = '';
+        q('#vgB').disabled = true;
+        try {
+          if (bg.dataset.mode === 'change') {
+            const r = await Api.post({ action: 'change_password', oldPassword: q('#vgP').value, newPassword: q('#vgP2').value });
+            Api.save(r.token, r.name); Api.afterLogin();
+          } else {
+            const name = q('#vgN').value, r = await Api.post({ action: 'login', name: name, password: q('#vgP').value }, true);
+            Api.save(r.token, r.name);
+            if (r.mustChange) { tmpPw = q('#vgP').value; Api.showLogin(true); q('#vgP').value = tmpPw; q('#vgP2').focus(); }
+            else Api.afterLogin();
+          }
+        } catch (e) { q('#vgE').textContent = LOGIN_MSG[e.code] || ('失敗：' + e.message); }
+        q('#vgB').disabled = false;
+      };
+      q('#vgB').onclick = submit;
+      bg.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.isComposing) submit(); });
+    }
+    const q2 = function (id) { return bg.querySelector(id); }, ch = !!changeMode;
+    bg.dataset.mode = ch ? 'change' : 'login';
+    bg.style.display = 'flex';
+    q2('#vgT').textContent = ch ? '請先設定你自己的密碼' : '維格行銷工作台｜登入';
+    q2('#vgM').textContent = ch ? '第一次登入需更換臨時密碼，新密碼至少 12 個字元，請勿與其他網站相同。' : '請選擇你的名字並輸入個人密碼。';
+    q2('#vgN').style.display = ch ? 'none' : '';
+    q2('#vgP').placeholder = ch ? '目前的臨時密碼' : '密碼';
+    q2('#vgP').autocomplete = ch ? 'off' : 'current-password';
+    q2('#vgP2').style.display = ch ? '' : 'none';
+    q2('#vgB').textContent = ch ? '設定新密碼並進入' : '登入';
+    q2('#vgP').value = ''; q2('#vgP2').value = ''; q2('#vgE').textContent = '';
   }
 };
 
