@@ -7,6 +7,8 @@ const API_CONFIG = {
 window.VIGOR_AUTH = true;                                  // 告訴其他檔案：目前是「個人登入」模式
 const LOGIN_NAMES = ['雅', '魚', '櫻', '熙', 'A', '幼', '曾', '海', '君', '瓅', '曼'];
 const SK = 'vigor_session';
+const EYE = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+const EYE_OFF = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.94 10.94 0 0 1 12 19c-7 0-11-7-11-7a19.8 19.8 0 0 1 5.06-5.94"/><path d="M9.9 4.24A10.9 10.9 0 0 1 12 5c7 0 11 7 11 7a19.7 19.7 0 0 1-3.17 4.19"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
 const LOGIN_MSG = {
   invalid: '姓名或密碼不正確', locked: '登入錯誤次數過多，請 10 分鐘後再試',
   too_short: '新密碼至少 12 個字元', same: '新密碼不能和舊密碼相同'
@@ -43,7 +45,7 @@ const Api = {
     });
     const j = await res.json();
     if (!j.ok) {
-      if (j.error === 'unauthorized') { try { localStorage.removeItem(SK); } catch (e) {} Api.showLogin(); }
+      if (j.error === 'unauthorized') { try { localStorage.removeItem(SK); } catch (e) {} Api.showLogin(false, true); }
       else if (j.error === 'must_change') Api.showLogin(true);
       const e = new Error(j.error || 'API error'); e.code = j.error; throw e;
     }
@@ -53,57 +55,122 @@ const Api = {
   write(ops) { return Api.post({ action: 'ops', ops: ops }); },
 
   // ───── 登入／改密碼視窗 ─────
-  showLogin(changeMode) {
-    let bg = document.getElementById('vgLogin');
-    if (!bg) {
-      bg = document.createElement('div');
-      bg.id = 'vgLogin';
-      bg.style.cssText = 'position:fixed;inset:0;background:rgba(58,31,63,.72);display:flex;align-items:center;' +
-        'justify-content:center;z-index:1002;padding:16px';
-      bg.innerHTML = '<div style="background:var(--card,#fff);color:var(--ink,#333);border-radius:16px;padding:18px;max-width:380px;width:100%">' +
-        '<h3 id="vgT" style="margin:0 0 6px;color:var(--acc,#800020);font-size:18px"></h3>' +
-        '<div id="vgM" style="font-size:13px;color:var(--mute,#666);margin-bottom:8px"></div>' +
-        '<select id="vgN" style="width:100%;padding:10px;margin:4px 0;font-size:16px"></select>' +
-        '<input id="vgP" type="password" style="width:100%;padding:10px;margin:4px 0;font-size:16px">' +
-        '<input id="vgP2" type="password" autocomplete="new-password" placeholder="新密碼（至少 12 個字元）" style="width:100%;padding:10px;margin:4px 0;font-size:16px">' +
-        '<div id="vgE" style="color:#c62828;font-size:13px;min-height:18px;margin:4px 0"></div>' +
-        '<button id="vgB" type="button" class="btn-p" style="width:100%;padding:11px;font-size:15px">登入</button></div>';
-      document.body.appendChild(bg);
-      const sel = bg.querySelector('#vgN');
-      LOGIN_NAMES.forEach(function (n) { const o = document.createElement('option'); o.value = o.textContent = n; sel.appendChild(o); });
-      try { const last = localStorage.getItem('vigor_user'); if (last && LOGIN_NAMES.indexOf(last) >= 0) sel.value = last; } catch (e) {}
-      let tmpPw = '';
-      const q = function (id) { return bg.querySelector(id); };
-      const submit = async function () {
-        q('#vgE').textContent = '';
-        q('#vgB').disabled = true;
-        try {
-          if (bg.dataset.mode === 'change') {
-            const r = await Api.post({ action: 'change_password', oldPassword: q('#vgP').value, newPassword: q('#vgP2').value });
-            Api.save(r.token, r.name); Api.afterLogin();
-          } else {
-            const name = q('#vgN').value, r = await Api.post({ action: 'login', name: name, password: q('#vgP').value }, true);
-            Api.save(r.token, r.name);
-            if (r.mustChange) { tmpPw = q('#vgP').value; Api.showLogin(true); q('#vgP').value = tmpPw; q('#vgP2').focus(); }
-            else Api.afterLogin();
-          }
-        } catch (e) { q('#vgE').textContent = LOGIN_MSG[e.code] || ('失敗：' + e.message); }
-        q('#vgB').disabled = false;
-      };
-      q('#vgB').onclick = submit;
-      bg.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.isComposing) submit(); });
-    }
-    const q2 = function (id) { return bg.querySelector(id); }, ch = !!changeMode;
-    bg.dataset.mode = ch ? 'change' : 'login';
+  pendingChange: false,                  // 已用臨時密碼登入、但還沒改密碼
+  loginOpen() { const b = document.getElementById('vgLogin'); return !!b && b.style.display === 'flex'; },
+
+  showLogin(changeMode, force) {
+    if (changeMode) Api.pendingChange = true;
+    else if (force || !Api.session()) Api.pendingChange = false;
+    const mode = Api.pendingChange ? 'change' : 'login';
+    const bg = document.getElementById('vgLogin') || Api.buildLogin();
+    // 視窗已開、模式沒變：背景同步重複呼叫時，不要清掉使用者正在輸入的內容
+    if (bg.style.display === 'flex' && bg.dataset.mode === mode) return;
+    bg.dataset.mode = mode;
     bg.style.display = 'flex';
-    q2('#vgT').textContent = ch ? '請先設定你自己的密碼' : '維格行銷工作台｜登入';
-    q2('#vgM').textContent = ch ? '第一次登入需更換臨時密碼，新密碼至少 12 個字元，請勿與其他網站相同。' : '請選擇你的名字並輸入個人密碼。';
-    q2('#vgN').style.display = ch ? 'none' : '';
-    q2('#vgP').placeholder = ch ? '目前的臨時密碼' : '密碼';
-    q2('#vgP').autocomplete = ch ? 'off' : 'current-password';
-    q2('#vgP2').style.display = ch ? '' : 'none';
-    q2('#vgB').textContent = ch ? '設定新密碼並進入' : '登入';
-    q2('#vgP').value = ''; q2('#vgP2').value = ''; q2('#vgE').textContent = '';
+    Api.applyMode(bg);
+  },
+
+  applyMode(bg) {
+    const q = function (id) { return bg.querySelector(id); }, ch = bg.dataset.mode === 'change';
+    q('#vgT').textContent = ch ? '請先設定你自己的密碼' : '維格行銷工作台｜登入';
+    q('#vgM').textContent = ch ? '第一次登入需更換臨時密碼，新密碼至少 12 個字元，請勿與其他網站相同。' : '請選擇你的名字並輸入個人密碼。';
+    q('#vgN').style.display = ch ? 'none' : '';
+    q('#vgP').placeholder = ch ? '目前的臨時密碼' : '密碼';
+    q('#vgP').autocomplete = ch ? 'off' : 'current-password';
+    q('#vgP2').parentNode.style.display = ch ? '' : 'none';
+    ['#vgP', '#vgP2'].forEach(function (id) {            // 回到「隱藏密碼」
+      q(id).value = ''; q(id).type = 'password';
+      const eye = q(id).parentNode.querySelector('.vgeye');
+      eye.innerHTML = EYE; eye.setAttribute('aria-label', '顯示密碼'); eye.setAttribute('aria-pressed', 'false');
+    });
+    q('#vgE').textContent = ''; q('#vgS').textContent = '';
+    bg.dataset.busy = '0';
+    ['#vgN', '#vgP', '#vgP2', '#vgB'].forEach(function (id) { q(id).disabled = false; });
+    q('#vgB').textContent = ch ? '設定新密碼並進入' : '登入';
+  },
+
+  buildLogin() {
+    if (!document.getElementById('vgStyle')) {
+      const st = document.createElement('style');
+      st.id = 'vgStyle';
+      st.textContent =
+        '#vgLogin select,#vgLogin input{width:100%;padding:10px;font-size:16px;border:1px solid var(--lav,#ccc);border-radius:10px;' +
+        'background:var(--bg,#fff);color:var(--ink,#333);margin:4px 0}' +
+        '#vgLogin .vgw{position:relative}#vgLogin .vgw input{padding-right:46px}' +
+        '#vgLogin .vgeye{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:none;' +
+        'color:var(--mute,#666);cursor:pointer;padding:8px;line-height:0;border-radius:8px}' +
+        '#vgLogin .vgeye:hover{background:var(--accbg,#eee)}' +
+        '#vgLogin button:disabled,#vgLogin input:disabled,#vgLogin select:disabled{opacity:.65;cursor:not-allowed}' +
+        '.vgSpin{display:inline-block;width:14px;height:14px;border:2px solid rgba(255,255,255,.45);border-top-color:#fff;' +
+        'border-radius:50%;animation:vgspin .7s linear infinite;vertical-align:-2px;margin-right:6px}' +
+        '@keyframes vgspin{to{transform:rotate(360deg)}}';
+      document.head.appendChild(st);
+    }
+    const bg = document.createElement('div');
+    bg.id = 'vgLogin';
+    bg.style.cssText = 'position:fixed;inset:0;background:rgba(58,31,63,.72);display:none;align-items:center;' +
+      'justify-content:center;z-index:1002;padding:16px';
+    bg.innerHTML = '<div style="background:var(--card,#fff);color:var(--ink,#333);border-radius:16px;padding:18px;max-width:380px;width:100%" role="dialog" aria-modal="true">' +
+      '<h3 id="vgT" style="margin:0 0 6px;color:var(--acc,#800020);font-size:18px"></h3>' +
+      '<div id="vgM" style="font-size:13px;color:var(--mute,#666);margin-bottom:8px"></div>' +
+      '<select id="vgN"></select>' +
+      '<div class="vgw"><input id="vgP" type="password"><button type="button" class="vgeye"></button></div>' +
+      '<div class="vgw"><input id="vgP2" type="password" autocomplete="new-password" placeholder="新密碼（至少 12 個字元）"><button type="button" class="vgeye"></button></div>' +
+      '<div id="vgE" role="alert" style="color:#c62828;font-size:13px;min-height:18px;margin:4px 0"></div>' +
+      '<div id="vgS" role="status" style="color:var(--mute,#666);font-size:13px;min-height:18px;margin:0 0 6px"></div>' +
+      '<button id="vgB" type="button" class="btn-p" style="width:100%;padding:11px;font-size:15px"></button></div>';
+    document.body.appendChild(bg);
+
+    const q = function (id) { return bg.querySelector(id); };
+    LOGIN_NAMES.forEach(function (n) { const o = document.createElement('option'); o.value = o.textContent = n; q('#vgN').appendChild(o); });
+    try { const last = localStorage.getItem('vigor_user'); if (last && LOGIN_NAMES.indexOf(last) >= 0) q('#vgN').value = last; } catch (e) {}
+
+    // 眼睛圖示：切換顯示／隱藏字元（不影響已輸入的內容）
+    bg.querySelectorAll('.vgeye').forEach(function (btn) {
+      btn.onmousedown = function (e) { e.preventDefault(); };            // 不搶走輸入框的游標
+      btn.onclick = function () {
+        const inp = btn.parentNode.querySelector('input'), show = inp.type === 'password';
+        inp.type = show ? 'text' : 'password';
+        btn.innerHTML = show ? EYE_OFF : EYE;
+        btn.setAttribute('aria-label', show ? '隱藏密碼' : '顯示密碼');
+        btn.setAttribute('aria-pressed', String(show));
+        inp.focus();
+      };
+    });
+
+    const setBusy = function (on) {
+      bg.dataset.busy = on ? '1' : '0';
+      const ch = bg.dataset.mode === 'change';
+      ['#vgN', '#vgP', '#vgP2', '#vgB'].forEach(function (id) { q(id).disabled = on; });
+      q('#vgS').textContent = on ? (ch ? '設定新密碼中，請稍候…' : '登入中，請稍候…') : '';
+      q('#vgB').innerHTML = on ? '<span class="vgSpin"></span>' + (ch ? '設定中…' : '登入中…') : (ch ? '設定新密碼並進入' : '登入');
+    };
+    const submit = async function () {
+      if (bg.dataset.busy === '1') return;                               // 防止連點重複送出
+      const mode = bg.dataset.mode;
+      q('#vgE').textContent = '';
+      setBusy(true);
+      let keepBusy = false;
+      try {
+        if (mode === 'change') {
+          const r = await Api.post({ action: 'change_password', oldPassword: q('#vgP').value, newPassword: q('#vgP2').value });
+          Api.pendingChange = false; Api.save(r.token, r.name);
+          keepBusy = true; q('#vgS').textContent = '設定完成，載入中…'; Api.afterLogin();
+        } else {
+          const name = q('#vgN').value, pw = q('#vgP').value;
+          const r = await Api.post({ action: 'login', name: name, password: pw }, true);
+          Api.save(r.token, r.name);
+          if (r.mustChange) { setBusy(false); Api.showLogin(true); q('#vgP').value = pw; q('#vgP2').focus(); }
+          else { keepBusy = true; q('#vgS').textContent = '登入成功，載入中…'; Api.afterLogin(); }
+        }
+      } catch (e) {
+        q('#vgE').textContent = LOGIN_MSG[e.code] || ('失敗：' + e.message);
+      }
+      if (!keepBusy) setBusy(false);
+    };
+    q('#vgB').onclick = submit;
+    bg.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.isComposing) submit(); });
+    return bg;
   }
 };
 
@@ -188,7 +255,7 @@ function createTable(name, opts) {
 
 // 分頁可見時才輪詢（預設 60 秒），回到分頁時立即同步一次
 function startPolling(tables, ms) {
-  const run = () => { if (document.visibilityState === 'visible') tables.forEach(t => t.sync().catch(() => {})); };
+  const run = () => { if (document.visibilityState === 'visible' && !Api.loginOpen()) tables.forEach(t => t.sync().catch(() => {})); };
   setInterval(run, ms || 60000);
   document.addEventListener('visibilitychange', run);
 }
