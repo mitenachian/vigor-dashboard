@@ -219,7 +219,7 @@
     const box = $('desStats');
     if (!box) return;
     const cur = typeof activeDesStatus !== 'undefined' ? activeDesStatus : '全部';
-    Array.prototype.forEach.call(box.querySelectorAll('.des-kpi'), function (card) {
+    Array.prototype.forEach.call(box.querySelectorAll('.des-kpi:not(.vgadd)'), function (card) {
       const label = (card.querySelector('span') || {}).textContent || '';
       const target = label === '全部任務' ? '全部' : label;
       const on = target === cur;
@@ -237,20 +237,26 @@
       card.onclick = go;
       card.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } };
     });
+    if (addBtn) box.appendChild(addBtn);                       // 「新增」卡片固定排在最後一張
   }
 
   // ───────── 「➕ 新增設計圖任務指派」：改成一顆按鈕，按下去跳出輸入面板 ─────────
   // 表單本身（所有欄位與 id）原封不動，只是搬進面板，所以原本的新增邏輯完全沿用。
+  let addBtn = null;                                           // 「新增」卡片（狀態卡片重畫時會被清掉，要重新放回去）
   function setupAddModal() {
     const form = $('desAddForm');
     if (!form || $('desAddModal')) return;
     const card = form.parentNode, title = card && card.querySelector('b');
     if (!card || !title) return;
 
-    const btn = document.createElement('button');
-    btn.type = 'button'; btn.id = 'btnOpenDesAdd'; btn.className = 'btn-p';
-    btn.style.cssText = 'margin:0;width:auto;padding:8px 16px;font-size:14px;white-space:nowrap';
-    btn.textContent = '➕ 新增設計圖任務指派';
+    // 長得跟上方狀態卡片一樣（同一個容器、同樣的樣式與響應式排版），當作第六張卡片
+    const btn = document.createElement('div');
+    btn.id = 'btnOpenDesAdd'; btn.className = 'des-kpi vgk vgadd';
+    btn.setAttribute('role', 'button'); btn.setAttribute('tabindex', '0'); btn.title = '新增設計圖任務指派';
+    const bl = document.createElement('span'); bl.textContent = '新增設計圖任務';
+    const bb = document.createElement('b'); bb.textContent = '＋ 新增';
+    btn.append(bl, bb);
+    addBtn = btn;
 
     const bg = document.createElement('div'); bg.className = 'modal-bg'; bg.id = 'desAddModal';
     bg.setAttribute('role', 'dialog'); bg.setAttribute('aria-modal', 'true'); bg.setAttribute('aria-label', '新增設計圖任務指派');
@@ -259,17 +265,9 @@
     const x = document.createElement('button'); x.type = 'button'; x.className = 'btn-c'; x.textContent = '✕ 關閉'; x.setAttribute('aria-label', '關閉');
     hdr.append(title, x);
     box.append(hdr, form); bg.appendChild(box);
-    // 按鈕放在上方狀態卡片（全部任務／待接案…）的旁邊；卡片排不下時會自動換到下一行
     const stats = $('desStats');
-    if (stats) {
-      const row = document.createElement('div');
-      row.id = 'desStatRow'; row.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px';
-      stats.parentNode.insertBefore(row, stats);
-      stats.style.marginBottom = '0';
-      row.append(stats, btn);
-    } else {
-      btn.style.marginTop = '12px'; card.parentNode.insertBefore(btn, card);
-    }
+    if (stats) stats.appendChild(btn);
+    else { btn.style.marginTop = '12px'; card.parentNode.insertBefore(btn, card); }
     card.remove();                                             // 原本的空卡片
     document.body.appendChild(bg);
 
@@ -279,6 +277,7 @@
     };
     const close = function () { bg.classList.remove('open'); document.body.style.overflow = ''; try { btn.focus(); } catch (e) {} };
     btn.onclick = open; x.onclick = close;
+    btn.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } };
     bg.addEventListener('mousedown', function (e) { if (e.target === bg) close(); });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && bg.classList.contains('open')) close(); });
 
