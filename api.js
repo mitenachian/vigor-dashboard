@@ -2,7 +2,7 @@
  * 之後若改用 Supabase 等資料庫，只要改這裡，其他畫面程式不用動。
  */
 const API_CONFIG = {
-  url: 'https://script.google.com/macros/s/換成新部署的網址/exec'   // 不再需要 token，改由每人登入取得通行證
+  url: 'https://script.google.com/macros/s/AKfycbyG6L_RPM0U2FK5K6FduUtkuPlwz1e_UmdtsIEjfZsPt-z3m7Fid45fSjjnRfBifX40/exec'   // 不再需要 token，改由每人登入取得通行證
 };
 window.VIGOR_AUTH = true;                                  // 告訴其他檔案：目前是「個人登入」模式
 const LOGIN_NAMES = ['雅', '魚', '櫻', '熙', 'A', '幼', '曾', '海', '君', '瓅', '曼', '玖'];
@@ -14,7 +14,8 @@ const LOGIN_MSG = {
   too_short: '新密碼至少 12 個字元', same: '新密碼不能和舊密碼相同',
   wait: '申請太頻繁，請 2 分鐘後再試', code_invalid: '驗證碼錯誤或已過期，請重新取得驗證碼',
   unauthorized: '登入已失效，請重新登入', must_change: '請先設定新密碼', no_session: '請先登入',
-  network: '連線失敗，請檢查網路後再試',
+  network: '連線失敗：連不到伺服器。請確認網路，以及 api.js 裡的 Apps Script 網址是否正確、部署權限是否為「任何人」',
+  bad_url: '網站設定檔 api.js 的網址還是預設的假網址，請換成你自己的 Apps Script「網頁應用程式」網址（結尾是 /exec）',
   bad_response: '伺服器回應異常，請稍後再試（若剛更新過 Apps Script，請確認已部署成新版本）',
   timeout: '伺服器回應太慢。如果你剛送出的是改密碼／重設密碼，可能已經成功，請先回到登入畫面用新密碼試試'
 };
@@ -56,6 +57,7 @@ const Api = {
   async post(body, noAuth) {
     const s = Api.session();
     if (!noAuth && !s) { Api.ensureLogin('login'); throw Api.fail('no_session'); }
+    if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec/.test(String(API_CONFIG.url || ''))) throw Api.fail('bad_url');   // 網址格式不對（例如還是預設假網址）就直接說明，不用等連線失敗
     const used = s && s.token;
     const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
     const timer = ctl ? setTimeout(function () { ctl.abort(); }, 90000) : 0;
