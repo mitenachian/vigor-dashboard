@@ -1,0 +1,110 @@
+/* app-meeting.js — 行銷會議分頁：自動讀 Google 文件「最新」會議記錄分頁（需登入）
+ * 失敗或未登入時，保留網頁內建的靜態內容。 */
+(function () {
+  'use strict';
+  if (!window.VIGOR_AUTH || typeof Api === 'undefined') return;
+  const sec = document.getElementById('mtgtab');
+  if (!sec) return;
+  const h2 = sec.querySelector('h2'), meta = sec.querySelector('p.meta'), stat = document.getElementById('mlist');
+  const KEY = 'vigor_meeting', REFRESH_MS = 5 * 60 * 1000;
+
+  if (!document.getElementById('mtgStyle')) {
+    const st = document.createElement('style'); st.id = 'mtgStyle';
+    st.textContent =
+      '#mtgLive .mbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0 10px}' +
+      '#mtgLive select{max-width:100%;padding:8px;font-size:15px;border:1px solid var(--lav,#ccc);border-radius:10px;background:var(--card,#fff);color:var(--ink,#333)}' +
+      '#mtgLive .mdoc{background:var(--card,#fff);border:1px solid var(--line,#eee);border-radius:14px;padding:12px 14px;overflow-wrap:anywhere;line-height:1.7}' +
+      '#mtgLive .mdoc p{margin:4px 0;white-space:pre-wrap}#mtgLive .mdoc h4{margin:12px 0 4px;color:var(--acc,#800020)}' +
+      '#mtgLive .mli{display:flex;gap:6px;margin:2px 0}#mtgLive .mli>span:first-child{flex:none;min-width:1.6em;text-align:right;color:var(--mute,#666)}' +
+      '#mtgLive .mli>span:last-child{white-space:pre-wrap;min-width:0}' +
+      '#mtgLive .mtbw{overflow-x:auto;margin:8px 0}#mtgLive table{border-collapse:collapse;width:100%;min-width:320px}' +
+      '#mtgLive td{border:1px solid var(--line,#ddd);padding:6px 8px;vertical-align:top}';
+    document.head.appendChild(st);
+  }
+  const host = document.createElement('div'); host.id = 'mtgLive';
+  host.innerHTML = '<div class="mbar"><select id="mtgSel" aria-label="選擇會議記錄分頁"></select>' +
+    '<button type="button" class="btn-s" id="mtgRef">🔄 重新讀取</button>' +
+    '<a id="mtgOpen" target="_blank" rel="noopener" style="font-size:13px">在 Google 文件開啟</a>' +
+    '<small id="mtgInfo" style="color:var(--mute,#666)"></small></div><div class="mdoc" id="mtgDoc"></div>';
+  (meta || h2).insertAdjacentElement('afterend', host);
+  host.style.display = 'none';
+  const $ = function (id) { return host.querySelector(id); };
+
+  function runs(parent, xs) {
+    (xs || []).forEach(function (r) {
+      let n = document.createElement(r.u ? 'a' : 'span');
+      n.textContent = r.s;
+      if (r.u) { n.href = r.u; n.target = '_blank'; n.rel = 'noopener'; }
+      if (r.b) n.style.fontWeight = '700';
+      if (r.c && /^#[0-9a-fA-F]{6}$/.test(r.c)) n.style.color = r.c;
+      parent.appendChild(n);
+    });
+  }
+  function blocks(parent, bs) {
+    (bs || []).forEach(function (b) {
+      if (b.t === 'p') {
+        const e = document.createElement(b.h ? 'h4' : 'p'); runs(e, b.x); parent.appendChild(e);
+      } else if (b.t === 'li') {
+        const e = document.createElement('div'); e.className = 'mli'; e.style.marginLeft = (b.lv || 0) * 18 + 'px';
+        const l = document.createElement('span'); l.textContent = b.n || '•';
+        const t = document.createElement('span'); runs(t, b.x);
+        e.appendChild(l); e.appendChild(t); parent.appendChild(e);
+      } else if (b.t === 'tb') {
+        const w = document.createElement('div'); w.className = 'mtbw';
+        const tb = document.createElement('table');
+        (b.rows || []).forEach(function (r) {
+          const tr = document.createElement('tr');
+          r.forEach(function (c) {
+            const td = document.createElement('td');
+            if (c.bg && /^#[0-9a-fA-F]{6}$/.test(c.bg)) td.style.background = c.bg;
+            blocks(td, c.b); tr.appendChild(td);
+          });
+          tb.appendChild(tr);
+        });
+        w.appendChild(tb); parent.appendChild(w);
+      }
+    });
+  }
+  function show(d, fromCache) {
+    host.style.display = '';
+    if (meta) meta.style.display = 'none';
+    if (stat) stat.style.display = 'none';
+    const st2 = document.getElementById('mtgStatic'); if (st2) st2.style.display = 'none';   // 寫死的客服數據卡：改看會議記錄全文
+    if (h2 && h2.firstChild && h2.firstChild.nodeType === 3) h2.firstChild.nodeValue = '📝 行銷會議記錄：' + d.cur.title + ' ';
+    const sel = $('#mtgSel'); sel.textContent = '';
+    d.tabs.forEach(function (t, i) {
+      const o = document.createElement('option'); o.value = t.id; o.textContent = t.title + (i === 0 ? '（最新）' : '');
+      sel.appendChild(o);
+    });
+    sel.value = d.cur.id;
+    $('#mtgOpen').href = d.url;
+    $('#mtgInfo').textContent = (fromCache ? '（先顯示上次內容，更新中…）' : '更新於 ' + new Date(d.at).toLocaleString('zh-TW', { hour12: false }));
+    const doc = $('#mtgDoc'); doc.textContent = ''; blocks(doc, d.blocks);
+  }
+  let busy = false;
+  async function load(tabId, fresh) {
+    if (busy || Api.loginOpen()) return; busy = true;
+    $('#mtgRef').disabled = true;
+    try {
+      const d = await Api.post({ action: 'meeting_latest', tabId: tabId || '', fresh: fresh ? 1 : 0 });
+      show(d, false);
+      if (!tabId) try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) {}
+    } catch (e) {
+      if (e.code === 'unauthorized' || e.code === 'no_session') { busy = false; return; }
+      host.style.display = host.style.display || '';
+      const info = $('#mtgInfo'); info.textContent = '無法更新：' + e.message;
+      if (host.style.display === 'none') {                          // 完全沒讀到：顯示內建內容並說明
+        host.style.display = ''; $('#mtgDoc').textContent = '無法讀取最新會議記錄（' + e.message + '），下方為內建的 115/12/2 內容。';
+        $('#mtgSel').style.display = 'none'; $('#mtgOpen').style.display = 'none';
+      }
+    } finally { busy = false; $('#mtgRef').disabled = false; }
+  }
+  $('#mtgSel').onchange = function () { load(this.value, false); };
+  $('#mtgRef').onclick = function () { load($('#mtgSel').value, true); };
+
+  try { const c = JSON.parse(localStorage.getItem(KEY)); if (c && c.cur && c.blocks) show(c, true); } catch (e) {}
+  load('', false);
+  setInterval(function () {
+    if (document.visibilityState === 'visible' && sec.classList.contains('on')) load($('#mtgSel').value || '', false);
+  }, REFRESH_MS);
+})();
