@@ -51,12 +51,16 @@
   const nav = document.createElement('div');
   nav.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0';
   const mk = function (t, fn) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn-s'; b.textContent = t; b.onclick = fn; return b; };
+  const SRC_URL = 'https://docs.google.com/spreadsheets/d/1zYwCYhB9Tf0ECw4fX-mefK3pbdirjApRGoLcMYwdePA/edit?gid=724955509#gid=724955509';
+  const src = document.createElement('a');                                     // 開啟資料來源（試算表）
+  src.className = 'btn-s'; src.href = SRC_URL; src.target = '_blank'; src.rel = 'noopener noreferrer';
+  src.textContent = '📄 開啟資料來源'; src.style.textDecoration = 'none';
   const lab = document.createElement('b'); lab.style.cssText = 'min-width:6.5em;text-align:center';
   const note = document.createElement('small'); note.style.cssText = 'color:var(--mute,#666);flex:1 1 100%';
   const shift = function (n) { vm += n; while (vm < 1) { vm += 12; vy--; } while (vm > 12) { vm -= 12; vy++; } selKey = null; redraw(); };
   nav.append(mk('‹ 上個月', function () { shift(-1); }), lab, mk('下個月 ›', function () { shift(1); }),
     mk('今天', function () { vy = now.getFullYear(); vm = now.getMonth() + 1; selKey = null; redraw(); }),
-    mk('🔄 重新讀取', function () { sync(true); }), note);
+    mk('🔄 重新讀取', function () { sync(true); }), src, note);
   const calw = sec.querySelector('.calw') || grid;
   calw.parentNode.insertBefore(nav, calw);
 
