@@ -170,6 +170,19 @@
         const d = new Date(base.getFullYear(), base.getMonth(), base.getDate() + off, 12);
         const key = d.getFullYear() + '-' + (d.getMonth() + 1) + '/' + d.getDate();
         const when = off === 0 ? '今天' : '明天';
+        if (window.PushCal) {                              // 讀 Google 試算表 push_calendar（app-calendar.js）
+          window.PushCal.forKey(key).forEach(function (r) {
+            if (/已發布|完成/.test(String(r.status || ''))) return;     // 發完的不用再提醒
+            if (/line/i.test(String(r.channel || ''))) {
+              if (isMine(r.writer)) cal.push([when, '📲', 'LINE 推播文案：' + r.title]);
+              if (isMine(r.designer)) cal.push([when, '📲', 'LINE 推播設計：' + r.title]);
+            } else {
+              if (isMine(r.writer)) cal.push([when, '📣', (r.channel || 'PO 文') + '：' + r.title]);
+              if (isMine(r.designer)) cal.push([when, '🎨', (r.channel || 'PO 文') + ' 設計：' + r.title]);
+            }
+          });
+          return;
+        }
         const lp = LP[key];
         if (lp && isMine(lp.w)) cal.push([when, '📲', 'LINE 推播文案：' + lp.t]);
         if (lp && isMine(lp.d)) cal.push([when, '📲', 'LINE 推播設計：' + lp.t]);
