@@ -16,7 +16,7 @@
   'use strict';
 
   // ───────── 設定：成員名單（想增減直接改這裡）─────────
-  const NAMES = ['雅', '魚', '櫻', '熙', 'A', '幼', '曾', '海', '君', '瓅', '曼', '玖'];
+  const NAMES = ['雅', '魚', '櫻', '熙', 'A', '幼', '曾', '海', '君', '瓅', '曼'];
   const KEY = 'vigor_user';           // 與 api.js 記錄「修改者」共用同一個名字
   const KEY_ONLY = 'vigor_only_mine';
 
@@ -24,7 +24,7 @@
   const norm = function (s) { return String(s == null ? '' : s).normalize('NFKC').toLowerCase(); };
   let ME = '';
   try { ME = localStorage.getItem(KEY) || ''; } catch (e) {}
-  if (NAMES.indexOf(ME) < 0 && ME !== '訪客') ME = '';   // 舊的自由輸入名字 → 重新選
+  if (!window.VIGOR_AUTH && NAMES.indexOf(ME) < 0 && ME !== '訪客') ME = '';   // 舊的自由輸入名字 → 重新選
   let onlyMine = false;
   try { onlyMine = localStorage.getItem(KEY_ONLY) === '1'; } catch (e) {}
 
@@ -234,6 +234,11 @@
   function updateBtn() {
     const btn = document.getElementById('btnOpenSyncCfg');
     if (!btn) return;
+    if (window.VIGOR_AUTH) {                     // 個人登入模式：身分就是登入的人
+      btn.textContent = hasMe() ? '👤 ' + ME + '（登出）' : '👤 未登入';
+      btn.onclick = function () { if (hasMe()) Api.logout(); else Api.showLogin(); };
+      return;
+    }
     btn.textContent = hasMe() ? '👤 ' + ME + '（切換）' : '👤 選擇身分';
     btn.onclick = openPicker;
   }
@@ -292,7 +297,7 @@
   // ───────── 啟動 ─────────
   updateBtn();
   fillAssigner('');
-  if (!ME) openPicker();
+  if (!ME && !window.VIGOR_AUTH) openPicker();
   window.renderTodos();
   refresh();
 })();
