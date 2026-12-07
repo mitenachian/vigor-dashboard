@@ -7,6 +7,7 @@
  *   3) 搜尋框（即時）；待辦另有「顯示」選單；設計任務沿用原本的狀態篩選
  *   4) 清單分批顯示（待辦 30 筆、設計 20 筆），按「載入更多」再多看
  *   5) 設計任務卡片顯示圖片縮圖（延遲載入），點縮圖開燈箱
+ *   6) 設計任務上方的狀態卡片（待接案／製作中／待審核／已完成）可點選，切換下方清單
  * 任何一步出錯都只會放棄整理、不影響原本清單。
  */
 (function () {
@@ -48,6 +49,10 @@
       'details.lsdone{margin:10px 0;border:1px solid var(--line,#eee);border-radius:12px;padding:6px 10px}' +
       'details.lsdone>summary{cursor:pointer;font-weight:600;color:var(--mute,#666);padding:4px 0}' +
       '.lsempty{padding:12px;color:var(--mute,#666);font-size:14px}' +
+      '.des-kpi.vgk{cursor:pointer;user-select:none;transition:border-color .15s,background .15s}' +
+      '.des-kpi.vgk:hover{border-color:var(--lav,#B9A6D0)}' +
+      '.des-kpi.vgk:focus-visible{outline:2px solid var(--acc,#800020);outline-offset:2px}' +
+      '.des-kpi.vgk.on{border-color:var(--acc,#800020);background:var(--accbg,#EFE8F6)}' +
       '.vg-thumbs{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}' +
       '.vg-thumbs img{width:76px;height:76px;object-fit:cover;border-radius:8px;border:1px solid var(--line,#ddd);cursor:zoom-in;background:var(--accbg,#f3eef7)}';
     document.head.appendChild(st);
@@ -208,6 +213,31 @@
     });
   }
 
+  // ───────── 設計任務上方的狀態卡片：點了切換下方清單，再點一次回到全部 ─────────
+  function decorateStats() {
+    const box = $('desStats');
+    if (!box) return;
+    const cur = typeof activeDesStatus !== 'undefined' ? activeDesStatus : '全部';
+    Array.prototype.forEach.call(box.querySelectorAll('.des-kpi'), function (card) {
+      const label = (card.querySelector('span') || {}).textContent || '';
+      const target = label === '全部任務' ? '全部' : label;
+      const on = target === cur;
+      card.classList.add('vgk'); card.classList.toggle('on', on);
+      card.setAttribute('role', 'button'); card.setAttribute('tabindex', '0');
+      card.setAttribute('aria-pressed', String(on));
+      card.title = target === '全部' ? '顯示全部任務' : (on ? '再點一次回到全部' : '只顯示「' + target + '」');
+      const go = function () {
+        const next = (target !== '全部' && on) ? '全部' : target;       // 再點一次＝取消
+        activeDesStatus = next;
+        const sel = $('desStatusFilter'); if (sel) sel.value = next;     // 與下方「進度狀態」選單同步
+        reset('des');
+        window.renderDesignTasks();
+      };
+      card.onclick = go;
+      card.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } };
+    });
+  }
+
   // ───────── 包住原本的畫面函式 ─────────
   function wrap(name, post) {
     const orig = window[name];
@@ -219,7 +249,7 @@
     };
   }
   wrap('renderTodos', postTodo);
-  wrap('renderDesignTasks', postDes);
+  wrap('renderDesignTasks', function () { try { decorateStats(); } catch (e) { if (window.console) console.warn('[app-list] 狀態卡片：', e); } postDes(); });
 
   try { window.renderTodos(); } catch (e) {}
   try { window.renderDesignTasks(); } catch (e) {}
