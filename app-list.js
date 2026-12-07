@@ -53,6 +53,8 @@
       '.des-kpi.vgk{cursor:pointer;user-select:none;transition:border-color .15s,background .15s}' +
       '.des-kpi.vgk:hover{border-color:var(--lav,#B9A6D0)}' +
       '.des-kpi.vgk:focus-visible{outline:2px solid var(--acc,#800020);outline-offset:2px}' +
+      '.des-kpi.vgadd{background:var(--acc,#800020);border-color:var(--acc,#800020);color:#fff;display:flex;align-items:center;justify-content:center;text-align:center;font-weight:700;font-size:15px}' +
+      '.des-kpi.vgk.vgadd:hover{background:var(--acc,#800020);border-color:var(--acc,#800020);filter:brightness(1.18)}' +
       '.des-kpi.vgk.on{border-color:var(--acc,#800020);background:var(--accbg,#EFE8F6)}' +
       '.vg-thumbs{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}' +
       '.vg-thumbs img{width:76px;height:76px;object-fit:cover;border-radius:8px;border:1px solid var(--line,#ddd);cursor:zoom-in;background:var(--accbg,#f3eef7)}';
@@ -253,9 +255,7 @@
     const btn = document.createElement('div');
     btn.id = 'btnOpenDesAdd'; btn.className = 'des-kpi vgk vgadd';
     btn.setAttribute('role', 'button'); btn.setAttribute('tabindex', '0'); btn.title = '新增設計圖任務指派';
-    const bl = document.createElement('span'); bl.textContent = '新增設計圖任務';
-    const bb = document.createElement('b'); bb.textContent = '＋ 新增';
-    btn.append(bl, bb);
+    btn.textContent = '＋ 新增指派';
     addBtn = btn;
 
     const bg = document.createElement('div'); bg.className = 'modal-bg'; bg.id = 'desAddModal';
