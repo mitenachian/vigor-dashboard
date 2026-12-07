@@ -20,6 +20,55 @@
     return m ? 'https://drive.google.com/thumbnail?id=' + m[1] + '&sz=w1600' : u;
   }
 
+  // ───────── 上線倒數 ─────────
+  // 上線時間是自由輸入的文字：認得「12/08 18:00」「2026/12/8」「12/8 下午6點」；認不出來就不顯示倒數
+  function parseLaunch(str) {
+    const t = String(str || '').normalize('NFKC');
+    const m = t.match(/(?:(\d{4})\s*[\/\-.年]\s*)?(\d{1,2})\s*[\/\-.月]\s*(\d{1,2})/);
+    if (!m) return null;
+    const mo = +m[2], d = +m[3];
+    if (mo < 1 || mo > 12 || d < 1 || d > 31) return null;
+    const now = new Date();
+    let y = m[1] ? +m[1] : now.getFullYear();
+    // 時間：18:00、18點、下午6點、下午 6:30
+    let hh = null, mm = 0;
+    const rest = t.slice(m.index + m[0].length);
+    const tm = rest.match(/(上午|下午|晚上|中午|早上)?\s*(\d{1,2})\s*(?:[:：]\s*(\d{2})|點|时|時)/);
+    if (tm) {
+      hh = +tm[2]; mm = tm[3] ? +tm[3] : 0;
+      if (/下午|晚上/.test(tm[1] || '') && hh < 12) hh += 12;
+      if (/中午/.test(tm[1] || '') && hh < 11) hh += 12;
+      if (hh > 23 || mm > 59) hh = null;
+    }
+    let target = new Date(y, mo - 1, d, hh == null ? 12 : hh, hh == null ? 0 : mm);
+    if (!m[1] && (target - now) / 864e5 < -180) target = new Date(y + 1, mo - 1, d, hh == null ? 12 : hh, hh == null ? 0 : mm);   // 例如 12 月看到「1/5」＝明年
+    return { ts: target.getTime(), timed: hh != null };
+  }
+  function countdown(info) {
+    const now = new Date(), dayMs = 864e5;
+    if (!info.timed) {                                         // 只寫日期：以「天」計
+      const a = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12).getTime();
+      const b = new Date(info.ts); const bb = new Date(b.getFullYear(), b.getMonth(), b.getDate(), 12).getTime();
+      const n = Math.round((bb - a) / dayMs);
+      if (n < 0) return { t: '⏳ 已逾期 ' + (-n) + ' 天', c: 'over' };
+      if (n === 0) return { t: '⏳ 今天上線', c: 'soon' };
+      if (n === 1) return { t: '⏳ 明天上線', c: 'soon' };
+      return { t: '⏳ 還有 ' + n + ' 天', c: n <= 3 ? 'soon' : '' };
+    }
+    const diff = info.ts - now.getTime(), ab = Math.abs(diff);
+    const days = Math.floor(ab / dayMs), hrs = Math.floor((ab % dayMs) / 36e5), mins = Math.floor((ab % 36e5) / 6e4);
+    const txt = days ? days + ' 天 ' + hrs + ' 小時' : hrs ? hrs + ' 小時 ' + mins + ' 分' : Math.max(mins, 1) + ' 分鐘';
+    if (diff < 0) return { t: '⏳ 已逾時 ' + txt, c: 'over' };
+    return { t: '⏳ 還有 ' + txt, c: diff < dayMs ? 'soon' : '' };
+  }
+  function refreshCountdowns() {                               // 每分鐘更新畫面上已存在的倒數
+    document.querySelectorAll('.des-cd[data-ts]').forEach(function (el) {
+      const r = countdown({ ts: +el.dataset.ts, timed: el.dataset.timed === '1' });
+      el.textContent = r.t; el.className = 'des-cd' + (r.c ? ' ' + r.c : '');
+    });
+  }
+  setInterval(refreshCountdowns, 60000);
+
   // ───────── 燈箱 ─────────
   let LB = null;
   function ensureLightbox() {
@@ -108,6 +157,13 @@
       '.des-form textarea:focus,.des-edit-grid textarea:focus{outline:2px solid var(--acc);outline-offset:1px}' +
       '.des-form textarea.wide,.des-edit-grid textarea.wide{grid-column:1/-1}' +
       '.des-detail{white-space:pre-line}' +                       /* 文案裡的換行在卡片上也照樣顯示 */
+      '.des-detail .des-meta{white-space:normal}' +
+      '.des-detail .des-block{margin-top:6px}' +
+      '.des-detail .des-lab{font-weight:600;color:var(--ink)}' +
+      '.des-detail .des-copy{margin-top:3px;padding:8px 10px;background:var(--bg);border:1px solid var(--line);border-radius:8px;' +
+      'color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere}' +
+      '.des-cd{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--accbg,#EFE8F6);color:var(--acc,#800020)}' +
+      '.des-cd.soon{background:#FFF3D6;color:#8a5a00}.des-cd.over{background:#FDE4E4;color:#b3261e}.des-cd.ok{background:#E6F4EA;color:#1e6b34}' +
       '@media (max-width:640px){.des-form textarea,.des-edit-grid textarea{font-size:16px}}';
     document.head.appendChild(st);
   }
@@ -310,6 +366,19 @@
         tTag.className = 'due-pill';
         tTag.textContent = '上線：' + item.launchTime;
         badges.appendChild(tTag);
+        if (stVal === '已完成') {
+          const cd = document.createElement('span'); cd.className = 'des-cd ok'; cd.textContent = '✅ 已完成';
+          badges.appendChild(cd);
+        } else {
+          const info = parseLaunch(item.launchTime);
+          if (info) {
+            const r = countdown(info), cd = document.createElement('span');
+            cd.className = 'des-cd' + (r.c ? ' ' + r.c : ''); cd.textContent = r.t;
+            cd.dataset.ts = String(info.ts); cd.dataset.timed = info.timed ? '1' : '0';
+            cd.title = '依「上線時間」計算的倒數';
+            badges.appendChild(cd);
+          }
+        }
       }
       left.append(title, badges);
 
@@ -350,13 +419,23 @@
 
       const detail = document.createElement('div');
       detail.className = 'des-detail';
-      const parts = [];
-      if (item.assigner) parts.push('指派者：' + item.assigner);
-      if (item.designer) parts.push('設計師：' + item.designer);
-      if (item.size) parts.push('尺寸：' + item.size);
-      if (item.copy) parts.push('圖片文案：' + item.copy);
-      if (item.style) parts.push('參考風格：' + item.style);
-      detail.textContent = parts.length ? parts.join('　｜　') : '尚無補充規格或文案';
+      const meta = [];
+      if (item.assigner) meta.push('指派者：' + item.assigner);
+      if (item.designer) meta.push('設計師：' + item.designer);
+      if (item.size) meta.push('尺寸：' + item.size);
+      if (meta.length) { const l = document.createElement('div'); l.className = 'des-meta'; l.textContent = meta.join('　｜　'); detail.appendChild(l); }
+      if (item.style) {                                         // 參考風格：放在圖片文案之前
+        const l = document.createElement('div'); l.className = 'des-block des-meta';
+        const lab = document.createElement('span'); lab.className = 'des-lab'; lab.textContent = '參考風格：';
+        l.append(lab, document.createTextNode(item.style)); detail.appendChild(l);
+      }
+      if (item.copy) {                                          // 圖片文案：自己一塊，多行顯示
+        const blk = document.createElement('div'); blk.className = 'des-block';
+        const lab = document.createElement('div'); lab.className = 'des-lab'; lab.textContent = '圖片文案';
+        const body = document.createElement('div'); body.className = 'des-copy'; body.textContent = item.copy;
+        blk.append(lab, body); detail.appendChild(blk);
+      }
+      if (!detail.childNodes.length) detail.textContent = '尚無補充規格或文案';
 
       card.append(top, detail);
 
