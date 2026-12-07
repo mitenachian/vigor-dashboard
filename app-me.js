@@ -43,6 +43,20 @@
     return f.includes(n);
   }
   const isMine = function (field) { return hasMe() && (isEveryone(field) || nameMatch(field)); };
+  // ───────── 只有特定人看得到的區塊：本月待辦、本月臨時任務、不定期事項、重設本月勾選 ─────────
+  const MONTH_VIEWERS = ['君'];                     // 想增加可看的人，寫在這裡，例如 ['君', '雅']
+  function applyOwnerOnly() {
+    const start = (document.getElementById('mrange') || {}).parentNode;   // 「本月待辦」標題
+    const end = document.getElementById('rstHome');                        // 「重設本月勾選」按鈕
+    if (!start || !end) return;
+    const show = MONTH_VIEWERS.indexOf(ME) >= 0;
+    window.__hideMonth = !show;                                            // 給主程式的進度計算使用
+    for (let el = start; el; el = el.nextElementSibling) {
+      el.style.display = show ? '' : 'none';
+      if (el === end) break;
+    }
+    try { if (typeof mood === 'function') mood(false, true); } catch (e) {}   // 隱藏後重算「花苞→盛開」進度
+  }
   window.VigorMe = { has: hasMe, isMine: function (f) { return isMine(f); } };   // 給 app-list.js 的「我的／全部」使用
 
   // ───────── 日期工具（期限是自由文字，如 12/10、12/10 18:00、2026/12/10、12月10日）─────────
@@ -243,6 +257,7 @@
     const bg = document.getElementById('mePicker');
     if (bg) bg.style.display = 'none';
     updateBtn();
+    applyOwnerOnly();
     fillAssigner(prev);
     window.renderTodos();
     refresh();
@@ -289,6 +304,7 @@
 
   // ───────── 啟動 ─────────
   updateBtn();
+  applyOwnerOnly();
   fillAssigner('');
   if (!ME && !window.VIGOR_AUTH) openPicker();
   window.renderTodos();
