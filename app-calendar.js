@@ -4,7 +4,7 @@
  * 資料：一列＝一則推播。欄位：日期（2026-12-01）、頻道（LINE／FB商家）、主題、文案、設計、狀態、備註
  * 功能：可切換月份、今天標記、點日期看詳細；只在開頁面時讀一次，之後按「🔄 重新讀取」才更新；
  *       PM 讀自試算表「PM」欄；
- *       試算表還沒有資料時，暫時顯示網頁內建的 12 月資料（LP／PO），不會變成空白。
+ *       資料全部來自試算表（內建的 12 月資料已移除）。
  * 第一版為唯讀：要新增或修改，請直接在試算表編輯。
  */
 (function () {
@@ -20,23 +20,14 @@
 
   // ───────── 資料表 ─────────
   const Pushes = createTable('push_calendar', { onChange: function () { rebuild(); redraw(); notifyMe(); } });
-  let byKey = {}, usingStatic = false;
+  let byKey = {}, loaded = false;
 
   function parseDate(s) {                                                         // 寬鬆解析：2026-12-01、2026/12/1、2026.12.1
     const m = String(s || '').match(/(\d{4})\s*[\/\-.年]\s*(\d{1,2})\s*[\/\-.月]\s*(\d{1,2})/);
     return m ? { y: +m[1], m: +m[2], d: +m[3] } : null;
   }
-  function staticRows() {                                                         // 內建的 LP／PO → 同一種格式
-    const out = [];
-    const split = function (k) { const m = k.match(/^(\d{4})-(\d+)\/(\d+)$/); return m ? m[1] + '-' + pad(m[2]) + '-' + pad(m[3]) : ''; };
-    try { if (typeof LP !== 'undefined') Object.keys(LP).forEach(function (k) { out.push({ date: split(k), channel: 'LINE', title: LP[k].t, writer: LP[k].w || '', designer: LP[k].d || '' }); }); } catch (e) {}
-    try { if (typeof PO !== 'undefined') Object.keys(PO).forEach(function (k) { PO[k].forEach(function (p) { out.push({ date: split(k), channel: 'FB商家', title: p[0], writer: p[1] || '', designer: '', pm: '魚' }); }); }); } catch (e) {}
-    return out;
-  }
   function rebuild() {
-    let rows = Pushes.all();
-    usingStatic = false;
-    if (!rows.length) { const s = staticRows(); if (s.length) { rows = s; usingStatic = true; } }
+    const rows = Pushes.all();
     byKey = {};
     rows.forEach(function (r) {
       const dt = parseDate(r.date); if (!dt) return;
@@ -48,8 +39,7 @@
 
   // 給 app-me.js 的「今明兩天輪到我」使用
   window.PushCal = {
-    forKey: function (key) { return (byKey[key] || []).slice(); },
-    isStatic: function () { return usingStatic; }
+    forKey: function (key) { return (byKey[key] || []).slice(); }
   };
   function notifyMe() { try { if (typeof window.renderTodos === 'function') window.renderTodos(); } catch (e) {} }   // 重畫會順便更新「我的提醒」
 
@@ -100,7 +90,7 @@
     lab.textContent = vy + ' / ' + pad(vm);
     if (h2) { h2.textContent = '📅 ' + vm + ' 月 FB／商家＋LINE 推播月曆 '; const sm = document.createElement('small'); sm.textContent = vy + '/' + pad(vm); h2.appendChild(sm); }
     if (meta) meta.textContent = pmText();
-    note.textContent = usingStatic ? '⚠️ 試算表的 push_calendar 還沒有資料（或尚未同步），目前顯示網頁內建的 12 月資料。' : '';
+    note.textContent = Pushes.all().length ? '' : (loaded ? '試算表的 push_calendar 目前沒有資料，請確認是否已匯入。' : '資料讀取中…（若一直沒有資料，請確認已登入，再按「🔄 重新讀取」）');
     grid.textContent = '';
     ['一', '二', '三', '四', '五', '六', '日'].forEach(function (h) { const x = document.createElement('div'); x.className = 'ch'; x.textContent = '週' + h; grid.appendChild(x); });
     const first = new Date(vy, vm - 1, 1), last = new Date(vy, vm, 0);
@@ -132,7 +122,7 @@
   // ───────── 同步 ─────────
   async function sync(manual) {
     if (typeof Api === 'undefined' || !Api.session()) return;
-    try { await Pushes.sync(); if (manual) note.textContent = '已更新：' + new Date().toLocaleTimeString('zh-TW', { hour12: false }); }
+    try { await Pushes.sync(); loaded = true; redraw(); if (manual) note.textContent = '已更新：' + new Date().toLocaleTimeString('zh-TW', { hour12: false }); }
     catch (e) { if (manual) note.textContent = '更新失敗：' + e.message; }
   }
   rebuild(); redraw();
