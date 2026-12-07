@@ -18,7 +18,10 @@
       '#mtgLive .mli{display:flex;gap:6px;margin:2px 0}#mtgLive .mli>span:first-child{flex:none;min-width:1.6em;text-align:right;color:var(--mute,#666)}' +
       '#mtgLive .mli>span:last-child{white-space:pre-wrap;min-width:0}' +
       '#mtgLive .mtbw{overflow-x:auto;margin:8px 0}#mtgLive table{border-collapse:collapse;width:100%;min-width:320px}' +
-      '#mtgLive td{border:1px solid var(--line,#ddd);padding:6px 8px;vertical-align:top}';
+      '#mtgLive td{border:1px solid var(--line,#ddd);padding:6px 8px;vertical-align:top}' +
+      '#mtgLive .mkv{margin:6px 0 10px;border:1px solid var(--line,#ddd);border-radius:10px;overflow:hidden}' +
+      '#mtgLive .mkvr{padding:6px 10px;border-bottom:1px solid var(--line,#eee)}#mtgLive .mkvr>b{color:var(--acc,#800020)}' +
+      '#mtgLive .mkvc{padding:6px 10px}#mtgLive .mkvh{text-align:center;font-weight:700}#mtgLive .mkvh p{margin:0}';
     document.head.appendChild(st);
   }
   const host = document.createElement('div'); host.id = 'mtgLive';
@@ -50,18 +53,33 @@
         const t = document.createElement('span'); runs(t, b.x);
         e.appendChild(l); e.appendChild(t); parent.appendChild(e);
       } else if (b.t === 'tb') {
-        const w = document.createElement('div'); w.className = 'mtbw';
-        const tb = document.createElement('table');
+        const box = document.createElement('div'); box.className = 'mkv';
+        let tbl = null;                                   // 真正的多欄資料列才用表格
         (b.rows || []).forEach(function (r) {
-          const tr = document.createElement('tr');
-          r.forEach(function (c) {
-            const td = document.createElement('td');
-            if (c.bg && /^#[0-9a-fA-F]{6}$/.test(c.bg)) td.style.background = c.bg;
-            blocks(td, c.b); tr.appendChild(td);
-          });
-          tb.appendChild(tr);
+          const cells = r.filter(function (c) { return c.b && c.b.length; });   // 略過合併儲存格留下的空格
+          const plain = function (c) { return (c.b || []).map(function (x) { return (x.x || []).map(function (y) { return y.s; }).join(''); }).join(''); };
+          if (cells.length === 2 && plain(cells[0]).replace(/\s+/g, '').length <= 6) {
+            // 「出席人員｜…」「名　稱｜…」這類表頭：標籤與內容併成同一欄
+            const row = document.createElement('div'); row.className = 'mkvr';
+            const k = document.createElement('b'); k.textContent = plain(cells[0]).replace(/\s+/g, '') + '：';
+            const v = document.createElement('span'); blocks(v, cells[1].b);
+            row.appendChild(k); row.appendChild(v); box.appendChild(row); tbl = null;
+          } else if (cells.length === 1) {
+            const row = document.createElement('div'); row.className = 'mkvc';
+            if (cells[0].bg && /^#[0-9a-fA-F]{6}$/.test(cells[0].bg)) { row.style.background = cells[0].bg; row.classList.add('mkvh'); }
+            blocks(row, cells[0].b); box.appendChild(row); tbl = null;
+          } else if (cells.length > 1) {
+            if (!tbl) { const w = document.createElement('div'); w.className = 'mtbw'; tbl = document.createElement('table'); w.appendChild(tbl); box.appendChild(w); }
+            const tr = document.createElement('tr');
+            cells.forEach(function (c) {
+              const td = document.createElement('td');
+              if (c.bg && /^#[0-9a-fA-F]{6}$/.test(c.bg)) td.style.background = c.bg;
+              blocks(td, c.b); tr.appendChild(td);
+            });
+            tbl.appendChild(tr);
+          }
         });
-        w.appendChild(tb); parent.appendChild(w);
+        parent.appendChild(box);
       }
     });
   }
