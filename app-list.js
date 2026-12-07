@@ -1,0 +1,226 @@
+/* app-list.js — 讓「任務看板」與「設計圖任務」在資料變多時依然好用
+ * 放在 index.html 所有 app-*.js 最後面載入。
+ *
+ * 做法：不改原本的畫面程式。每次 renderTodos／renderDesignTasks 畫完後，再「整理」畫面：
+ *   1) 預設只顯示未完成；已完成收進「✅ 已完成（N）」摺疊區
+ *   2) 「我的／全部」切換（比對規則同個人化提醒：欄位包含我的名字、all＝每個人）
+ *   3) 搜尋框（即時）；待辦另有「顯示」選單；設計任務沿用原本的狀態篩選
+ *   4) 清單分批顯示（待辦 30 筆、設計 20 筆），按「載入更多」再多看
+ *   5) 設計任務卡片顯示圖片縮圖（延遲載入），點縮圖開燈箱
+ * 任何一步出錯都只會放棄整理、不影響原本清單。
+ */
+(function () {
+  'use strict';
+
+  const PAGE = { todo: 30, des: 20 };
+  const LS = { todo: 'vigor_list_todo', des: 'vigor_list_des' };
+
+  const $ = function (id) { return document.getElementById(id); };
+  const norm = function (s) { return String(s == null ? '' : s).normalize('NFKC').toLowerCase(); };
+  const hasMe = function () { return !!(window.VigorMe && window.VigorMe.has()); };
+  const isMine = function (f) { return hasMe() && window.VigorMe.isMine(f); };
+
+  // ───────── 狀態（搜尋字、我的/全部、顯示模式、已顯示幾筆、摺疊區是否展開）─────────
+  function loadPref(kind) {
+    try { const v = JSON.parse(localStorage.getItem(LS[kind])); if (v) return v; } catch (e) {}
+    return {};
+  }
+  const S = {};
+  ['todo', 'des'].forEach(function (k) {
+    const p = loadPref(k);
+    S[k] = { q: '', mine: p.mine || '', mode: p.mode || 'open', nA: PAGE[k], nD: PAGE[k], doneOpen: false, bar: null };
+  });
+  function savePref(kind) {
+    try { localStorage.setItem(LS[kind], JSON.stringify({ mine: S[kind].mine, mode: S[kind].mode })); } catch (e) {}
+  }
+  // 沒選過：有登入身分 → 預設「我的」；否則「全部」
+  const mineOn = function (kind) { return hasMe() && (S[kind].mine ? S[kind].mine === 'mine' : true); };
+
+  // ───────── 樣式 ─────────
+  if (!$('vgListStyle')) {
+    const st = document.createElement('style'); st.id = 'vgListStyle';
+    st.textContent =
+      '.lsbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}' +
+      '.lsbar input[type=search]{flex:1 1 180px;min-width:0;padding:9px 10px;font-size:15px;border:1px solid var(--lav,#ccc);border-radius:10px;background:var(--card,#fff);color:var(--ink,#333)}' +
+      '.lsbar select{padding:9px;font-size:14px;border:1px solid var(--lav,#ccc);border-radius:10px;background:var(--card,#fff);color:var(--ink,#333)}' +
+      '.lsbar .lsinfo{flex:1 1 100%;color:var(--mute,#666)}' +
+      '.lsmore{display:block;width:100%;margin:8px 0;padding:10px;border:1px dashed var(--lav,#bbb);border-radius:10px;background:none;color:var(--acc,#800020);cursor:pointer;font-size:14px}' +
+      'details.lsdone{margin:10px 0;border:1px solid var(--line,#eee);border-radius:12px;padding:6px 10px}' +
+      'details.lsdone>summary{cursor:pointer;font-weight:600;color:var(--mute,#666);padding:4px 0}' +
+      '.lsempty{padding:12px;color:var(--mute,#666);font-size:14px}' +
+      '.vg-thumbs{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}' +
+      '.vg-thumbs img{width:76px;height:76px;object-fit:cover;border-radius:8px;border:1px solid var(--line,#ddd);cursor:zoom-in;background:var(--accbg,#f3eef7)}';
+    document.head.appendChild(st);
+  }
+
+  // ───────── 工具列（只建一次，放在清單上方；輸入搜尋時不會被重畫打斷）─────────
+  function opt(sel, v, t) { const o = document.createElement('option'); o.value = v; o.textContent = t; sel.appendChild(o); }
+  function ensureBar(kind, listEl) {
+    const st = S[kind];
+    if (st.bar && st.bar.isConnected) return st.bar;
+    const bar = document.createElement('div'); bar.className = 'lsbar';
+    const q = document.createElement('input'); q.type = 'search'; q.placeholder = kind === 'todo' ? '🔍 搜尋待辦（內容、分類、負責人）' : '🔍 搜尋設計任務（主題、文案、設計師…）';
+    q.setAttribute('aria-label', '搜尋'); q.value = st.q;
+    let t = 0;
+    q.oninput = function () { clearTimeout(t); t = setTimeout(function () { st.q = q.value; reset(kind); rerender(kind); }, 150); };
+    const mine = document.createElement('select'); mine.setAttribute('aria-label', '我的或全部');
+    opt(mine, 'mine', '👤 只看我的'); opt(mine, 'all', '👥 全部');
+    mine.onchange = function () { st.mine = mine.value; savePref(kind); reset(kind); rerender(kind); };
+    bar.append(q, mine);
+    let mode = null;
+    if (kind === 'todo') {
+      mode = document.createElement('select'); mode.setAttribute('aria-label', '顯示範圍');
+      opt(mode, 'open', '未完成（已完成收合）'); opt(mode, 'done', '只看已完成'); opt(mode, 'all', '全部（不收合）');
+      mode.value = st.mode;
+      mode.onchange = function () { st.mode = mode.value; savePref(kind); reset(kind); rerender(kind); };
+      bar.appendChild(mode);
+    }
+    const info = document.createElement('small'); info.className = 'lsinfo'; bar.appendChild(info);
+    listEl.parentNode.insertBefore(bar, listEl);
+    st.bar = bar; st.q_ = q; st.mine_ = mine; st.info_ = info;
+    return bar;
+  }
+  function reset(kind) { S[kind].nA = PAGE[kind]; S[kind].nD = PAGE[kind]; }
+  function rerender(kind) {
+    if (kind === 'todo') window.renderTodos(); else window.renderDesignTasks();
+  }
+
+  // ───────── 共用：依條件分組、隱藏、分批 ─────────
+  // rows[i] 對應 items[i]；cfg: {kind, listEl, rows, items, isDone, mineOf, textOf, keep(item), fold}
+  function organize(c) {
+    const st = S[c.kind], bar = ensureBar(c.kind, c.listEl);
+    st.mine_.style.display = hasMe() ? '' : 'none';
+    st.mine_.value = mineOn(c.kind) ? 'mine' : 'all';
+    const onlyMine = mineOn(c.kind), q = norm(st.q).trim();
+
+    const act = [], done = [];
+    let matched = 0;
+    c.rows.forEach(function (row, i) {
+      const it = c.items[i], editing = c.keep(it);
+      const ok = editing || ((!onlyMine || c.mineOf(it)) && (!q || norm(c.textOf(it)).indexOf(q) >= 0));
+      if (!ok) { row.style.display = 'none'; return; }
+      matched++;
+      const d = c.isDone(it);
+      if (c.mode === 'done' && !d && !editing) { row.style.display = 'none'; return; }
+      if (c.fold && d && !editing) done.push(row); else act.push(row);
+    });
+
+    // 未完成（或不收合時的全部）：只顯示前 nA 筆
+    act.forEach(function (row, i) { row.style.display = i < st.nA ? '' : 'none'; if (i < st.nA && c.onShow) c.onShow(row, c.items[c.rows.indexOf(row)]); });
+    if (act.length > st.nA) c.listEl.appendChild(moreBtn(act.length - st.nA, function () { st.nA += PAGE[c.kind]; rerender(c.kind); }));
+    if (!act.length) {
+      const e = document.createElement('div'); e.className = 'lsempty';
+      e.textContent = !matched ? '沒有符合條件的項目。'
+        : (done.length ? '🎉 目前沒有未完成的項目，已完成的在下方可展開查看。' : '沒有符合條件的項目。');
+      c.listEl.appendChild(e);
+    }
+    // 已完成：收進摺疊區
+    if (done.length) {
+      const d = document.createElement('details'); d.className = 'lsdone'; d.open = st.doneOpen;
+      const sm = document.createElement('summary'); sm.textContent = '✅ 已完成（' + done.length + '）';
+      d.appendChild(sm);
+      d.addEventListener('toggle', function () { st.doneOpen = d.open; });
+      done.forEach(function (row, i) {
+        d.appendChild(row); row.style.display = i < st.nD ? '' : 'none';
+        if (i < st.nD && c.onShow) c.onShow(row, c.items[c.rows.indexOf(row)]);
+      });
+      if (done.length > st.nD) d.appendChild(moreBtn(done.length - st.nD, function () { st.nD += PAGE[c.kind]; st.doneOpen = true; rerender(c.kind); }));
+      c.listEl.appendChild(d);
+    }
+    const total = c.items.length;
+    st.info_.textContent = '符合 ' + matched + ' 筆（共 ' + total + ' 筆）' +
+      (onlyMine ? '｜目前只看我的' : '') + (done.length ? '｜已完成 ' + done.length + ' 筆已收合' : '');
+  }
+  function moreBtn(n, fn) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'lsmore';
+    b.textContent = '載入更多（還有 ' + n + ' 筆）'; b.onclick = fn; return b;
+  }
+
+  // ───────── 待辦 ─────────
+  function postTodo() {
+    const listEl = $('todoList');
+    if (!listEl || typeof TODOS === 'undefined' || !Array.isArray(TODOS)) return;
+    const cat = typeof activeCat !== 'undefined' ? activeCat : '全部';
+    const items = TODOS.filter(function (x) { return cat === '全部' || (x.category || '一般待辦') === cat; });
+    const rows = Array.prototype.filter.call(listEl.children, function (el) { return el.classList.contains('todo-row'); });
+    if (!TODOS.length) return;
+    if (rows.length !== items.length) return;                       // 對不上就不整理，保持原樣
+    const st = S.todo, editId = window.__editingTodoId || null;
+    organize({
+      kind: 'todo', listEl: listEl, rows: rows, items: items, mode: st.mode,
+      fold: st.mode === 'open',
+      isDone: function (x) { return !!x.done; },
+      mineOf: function (x) { return isMine(x.owner); },
+      textOf: function (x) { return [x.task, x.category, x.owner, x.due].join(' '); },
+      keep: function (x) { return editId && x.id === editId; }
+    });
+  }
+
+  // ───────── 設計任務 ─────────
+  function thumbs(row, item) {
+    if (!window.VigorImg || row.querySelector('.vg-thumbs')) return;
+    const urls = window.VigorImg.parse(item.imageUrl);
+    if (!urls.length) return;
+    const strip = document.createElement('div'); strip.className = 'vg-thumbs';
+    urls.slice(0, 8).forEach(function (u, i) {
+      const img = document.createElement('img');
+      img.loading = 'lazy'; img.decoding = 'async'; img.alt = '設計圖縮圖 ' + (i + 1);
+      img.referrerPolicy = 'no-referrer';
+      img.src = window.VigorImg.src(u).replace('sz=w1600', 'sz=w240');
+      img.onclick = function () { window.VigorImg.open(urls, i); };
+      img.onerror = function () {                                 // 縮圖載不出來：換成文字按鈕（點了開燈箱，有說明與新分頁開啟）
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'btn-s';
+        b.textContent = '🖼️ 圖片 ' + (i + 1); b.onclick = function () { window.VigorImg.open(urls, i); };
+        img.replaceWith(b);
+      };
+      strip.appendChild(img);
+    });
+    if (urls.length > 8) { const m = document.createElement('small'); m.textContent = '… 共 ' + urls.length + ' 張'; strip.appendChild(m); }
+    // 縮圖取代原本的「查看圖片」按鈕列
+    Array.prototype.slice.call(row.children).forEach(function (ch) {
+      if (ch.querySelector && ch.querySelector('button.btn-s') && !ch.classList.contains('des-top') && !ch.classList.contains('des-detail')) ch.remove();
+    });
+    row.appendChild(strip);
+  }
+  function postDes() {
+    const listEl = $('desList');
+    if (!listEl || typeof DES_TASKS === 'undefined' || !Array.isArray(DES_TASKS)) return;
+    const aCat = typeof activeDesCat !== 'undefined' ? activeDesCat : '全部';
+    const aDes = typeof activeDesDesigner !== 'undefined' ? activeDesDesigner : '全部';
+    const aSt = typeof activeDesStatus !== 'undefined' ? activeDesStatus : '全部';
+    const items = DES_TASKS.filter(function (x) {
+      return (aCat === '全部' || (x.category || '活動檔期') === aCat) &&
+             (aDes === '全部' || (x.designer || '').trim() === aDes) &&
+             (aSt === '全部' || (x.status || '待接案') === aSt);
+    });
+    const rows = Array.prototype.filter.call(listEl.children, function (el) { return el.classList.contains('des-item'); });
+    if (!DES_TASKS.length) return;
+    if (rows.length !== items.length) return;
+    const editId = typeof editingDesId !== 'undefined' ? editingDesId : null;
+    organize({
+      kind: 'des', listEl: listEl, rows: rows, items: items, mode: 'open',
+      fold: aSt === '全部',                                       // 狀態篩選選了某個狀態時，不再另外收合
+      isDone: function (x) { return x.status === '已完成'; },
+      mineOf: function (x) { return isMine(x.designer) || isMine(x.assigner); },
+      textOf: function (x) { return [x.topic, x.copy, x.category, x.designer, x.assigner, x.status, x.style, x.size, x.launchTime].join(' '); },
+      keep: function (x) { return editId && x.id === editId; },
+      onShow: function (row, item) { if (item && !(typeof editingDesId !== 'undefined' && editingDesId === item.id)) thumbs(row, item); }
+    });
+  }
+
+  // ───────── 包住原本的畫面函式 ─────────
+  function wrap(name, post) {
+    const orig = window[name];
+    if (typeof orig !== 'function') return;
+    window[name] = function () {
+      const r = orig.apply(this, arguments);
+      try { post(); } catch (e) { if (window.console) console.warn('[app-list] 整理失敗，已保留原清單：', e); }
+      return r;
+    };
+  }
+  wrap('renderTodos', postTodo);
+  wrap('renderDesignTasks', postDes);
+
+  try { window.renderTodos(); } catch (e) {}
+  try { window.renderDesignTasks(); } catch (e) {}
+})();
