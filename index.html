@@ -995,27 +995,7 @@ camps.forEach(([m,type,title,desc,ms])=>{
  d.insertAdjacentHTML('afterbegin','<svg class="fl" viewBox="0 0 100 100" aria-hidden="true"><g fill="var(--lav)"><circle cx="50" cy="22" r="20"/><circle cx="77" cy="42" r="20"/><circle cx="67" cy="74" r="20"/><circle cx="33" cy="74" r="20"/><circle cx="23" cy="42" r="20"/></g><circle cx="50" cy="50" r="11" fill="var(--bg)"/></svg>');d.querySelector('b').textContent=type;d.children[2].textContent=title;d.querySelector('p').textContent=desc;
  $('#camps').appendChild(d)});
 
-// month calendar (FB/商家 + LINE)
-(function(){const g=$('#calgrid'),full=$('#calfull'),wn=['日','一','二','三','四','五','六'];
- ['一','二','三','四','五','六','日'].forEach(h=>{const x=document.createElement('div');x.className='ch';x.textContent='週'+h;g.appendChild(x)});
- let sel=null,todayCell=null,firstCell=null;
- function detail(key,d){full.innerHTML='';const t=document.createElement('b');t.textContent=fmt(d)+'（'+wn[d.getDay()]+'）';full.appendChild(t);
-  const po=PO[key]||[],lp=LP[key];
-  if(!po.length&&!lp){const s=document.createElement('div');s.innerHTML='<small>這天沒有排程</small>';full.appendChild(s);return}
-  po.forEach(p=>{const r=document.createElement('div');r.style.margin='6px 0';r.textContent='📣 FB／商家：'+p[0]+'（'+p[1]+'）';full.appendChild(r)});
-  if(lp){const r=document.createElement('div');r.style.margin='6px 0';r.textContent='📲 LINE 推播（'+(d.getDay()==3?'舊客':'新客')+'）：'+lp.t+'｜文案：'+lp.w+'｜設計：'+(lp.d||'未填');full.appendChild(r)}}
- const start=new Date(2026,10,30),end=new Date(2027,0,3);
- for(let d=new Date(start);d<=end;d.setDate(d.getDate()+1)){
-  const dd=new Date(d),key=dd.getFullYear()+'-'+fmt(dd),out=!(dd.getFullYear()==2026&&dd.getMonth()==11);
-  const c=document.createElement('div');c.className='cd'+(out?' out':'')+(dd.toDateString()===now.toDateString()?' today':'');
-  const n=document.createElement('div');n.className='n';n.innerHTML='<span></span>';n.firstChild.textContent=out?fmt(dd):dd.getDate();
-  if(dd.toDateString()===now.toDateString()){const tg=document.createElement('span');tg.className='tag';tg.textContent='今天';n.appendChild(tg)}
-  c.appendChild(n);
-  (PO[key]||[]).forEach(p=>{const x=document.createElement('span');x.className='pill po';x.textContent='📣 '+p[0];c.appendChild(x)});
-  if(LP[key]){const x=document.createElement('span');x.className='pill lp';x.textContent='📲 '+LP[key].t;c.appendChild(x)}
-  c.onclick=()=>{if(sel)sel.classList.remove('sel');sel=c;c.classList.add('sel');detail(key,dd)};
-  g.appendChild(c);if(dd.toDateString()===now.toDateString())todayCell=c;if(dd.getMonth()==11&&dd.getDate()==1)firstCell=c}
- if(todayCell||firstCell)(todayCell||firstCell).click()})();
+// month calendar：改由 app-calendar.js 讀 Google 試算表 push_calendar（LP／PO 保留為試算表尚無資料時的備用內容）
 
 // meeting notes 115/12/2
 (function(){const G=[['SPA＋維蘊',['維蘊廣告設定好投放區域，避免其他區出現','維蘊開幕已拍多支影片，沉浸式廣告下一些','去維蘊體驗的員工自拍一小段畫面，回傳行銷運用','SPA 廣告上架中；填寫 2027 三大活動規劃','蘭蔻：醫美 QRcode 流程完成後複製到 SPA，SPA 要做一樣的卡片','★ 推播發文都要排除標籤：116蘭蔻、116蘭蔻SPA']],
@@ -2070,5 +2050,6 @@ $('#desStatusFilter').onchange = e => { activeDesStatus = e.target.value; render
 <script src="app-me.js"></script>
 <script src="app-meeting.js"></script>
 <script src="app-list.js"></script>
+<script src="app-calendar.js"></script>
 </body>
 </html>
