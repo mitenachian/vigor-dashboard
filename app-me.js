@@ -174,10 +174,10 @@
         window.PushCal.forKey(key).forEach(function (r) {
           if (/已發布|完成/.test(String(r.status || ''))) return;     // 發完的不用再提醒
           if (/line/i.test(String(r.channel || ''))) {
-            if (isMine(r.writer)) cal.push([when, '📲', 'LINE 推播文案：' + r.title]);
-            if (isMine(r.designer)) cal.push([when, '📲', 'LINE 推播設計：' + r.title]);
+            if (isMine(r.writer)) cal.push([when, '💚', 'LINE 推播文案：' + r.title]);
+            if (isMine(r.designer)) cal.push([when, '💚', 'LINE 推播設計：' + r.title]);
           } else {
-            if (isMine(r.writer)) cal.push([when, '📣', (r.channel || 'PO 文') + '：' + r.title]);
+            if (isMine(r.writer)) cal.push([when, '🟦', (r.channel || 'PO 文') + '：' + r.title]);
             if (isMine(r.designer)) cal.push([when, '🎨', (r.channel || 'PO 文') + ' 設計：' + r.title]);
           }
         });
