@@ -1040,7 +1040,7 @@ const stages=[[0,'🌱 花苞待開：先從一件小事開始吧'],[1,'🌷 初
 const cheers=['今天也把美麗交給你 ✨','小小進度，累積成大檔期 🌸','先喝口水，再繼續衝 🫖','一次一項，穩穩的就是快 🐢','每一個勾勾都值得慶祝 🎀'];
 function mood(first,quiet){const m=Object.keys(moState).filter(k=>moState[k]).length;
  let td=0,tt=0;try{tt=TODOS.length;td=TODOS.filter(x=>x.done).length}catch(e){}
- const tot=monthly.length+moX.length+tt,p=(m+td)/tot*100;
+ const hm=!!window.__hideMonth,tot=(hm?0:monthly.length+moX.length)+tt,p=tot?((hm?0:m)+td)/tot*100:0;   // 本月任務被隱藏（非君）時，不算進進度
  let s=stages[0][1];stages.forEach(([t,msg])=>{if(p>=t)s=msg});
  const el=$('#mood');if(!(quiet&&p==0))el.textContent=first&&p==0?cheers[Math.floor(Math.random()*cheers.length)]:s;
  if(!quiet){el.classList.add('pop');setTimeout(()=>el.classList.remove('pop'),300)}return p}
