@@ -69,8 +69,8 @@
       const row = document.createElement('div'); row.style.margin = '6px 0';
       const done = /已發布|完成/.test(String(r.status || ''));
       let txt;
-      if (isLine(r)) txt = '📲 LINE 推播（' + (d.getDay() === 3 ? '舊客' : '新客') + '）：' + r.title + '｜文案：' + (r.writer || '未填') + '｜設計：' + (r.designer || '未填');
-      else txt = '📣 ' + (String(r.channel || '').replace('FB商家', 'FB／商家') || '其他') + '：' + r.title + (r.writer ? '（' + r.writer + '）' : '') + (r.designer ? '｜設計：' + r.designer : '');
+      if (isLine(r)) txt = '💚 LINE 推播（' + (d.getDay() === 3 ? '舊客' : '新客') + '）：' + r.title + '｜文案：' + (r.writer || '未填') + '｜設計：' + (r.designer || '未填');
+      else txt = '🟦 ' + (String(r.channel || '').replace('FB商家', 'FB／商家') || '其他') + '：' + r.title + (r.writer ? '（' + r.writer + '）' : '') + (r.designer ? '｜設計：' + r.designer : '');
       row.textContent = (done ? '✅ ' : '') + txt;
       full.appendChild(row);
       if (r.note) { const n = document.createElement('div'); n.style.cssText = 'margin:0 0 6px 1.4em;color:var(--mute,#666);font-size:13px;white-space:pre-wrap'; n.textContent = '備註：' + r.note; full.appendChild(n); }
@@ -98,7 +98,7 @@
       c.appendChild(n);
       (byKey[key] || []).forEach(function (r) {
         const x = document.createElement('span'); x.className = 'pill ' + (isLine(r) ? 'lp' : 'po');
-        x.textContent = (isLine(r) ? '📲 ' : '📣 ') + r.title; c.appendChild(x);
+        x.textContent = (isLine(r) ? '💚 ' : '🟦 ') + r.title; c.appendChild(x);
       });
       c.onclick = function () { if (selCell) selCell.classList.remove('sel'); selCell = c; selKey = key; c.classList.add('sel'); detail(key, dd); };
       grid.appendChild(c);
