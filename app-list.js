@@ -8,6 +8,7 @@
  *   4) 清單分批顯示（待辦 30 筆、設計 20 筆），按「載入更多」再多看
  *   5) 設計任務卡片顯示圖片縮圖（延遲載入），點縮圖開燈箱
  *   6) 設計任務上方的狀態卡片（待接案／製作中／待審核／已完成）可點選，切換下方清單
+ *   7) 「➕ 新增設計圖任務指派」改成一顆按鈕，按下去跳出輸入面板（新增成功自動關閉）
  * 任何一步出錯都只會放棄整理、不影響原本清單。
  */
 (function () {
@@ -237,6 +238,68 @@
       card.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } };
     });
   }
+
+  // ───────── 「➕ 新增設計圖任務指派」：改成一顆按鈕，按下去跳出輸入面板 ─────────
+  // 表單本身（所有欄位與 id）原封不動，只是搬進面板，所以原本的新增邏輯完全沿用。
+  function setupAddModal() {
+    const form = $('desAddForm');
+    if (!form || $('desAddModal')) return;
+    const card = form.parentNode, title = card && card.querySelector('b');
+    if (!card || !title) return;
+
+    const btn = document.createElement('button');
+    btn.type = 'button'; btn.id = 'btnOpenDesAdd'; btn.className = 'btn-p';
+    btn.style.cssText = 'margin-top:12px;width:100%;padding:11px;font-size:15px';
+    btn.textContent = '➕ 新增設計圖任務指派';
+
+    const bg = document.createElement('div'); bg.className = 'modal-bg'; bg.id = 'desAddModal';
+    bg.setAttribute('role', 'dialog'); bg.setAttribute('aria-modal', 'true'); bg.setAttribute('aria-label', '新增設計圖任務指派');
+    const box = document.createElement('div'); box.className = 'modal'; box.style.maxWidth = '640px';
+    const hdr = document.createElement('div'); hdr.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px';
+    const x = document.createElement('button'); x.type = 'button'; x.className = 'btn-c'; x.textContent = '✕ 關閉'; x.setAttribute('aria-label', '關閉');
+    hdr.append(title, x);
+    box.append(hdr, form); bg.appendChild(box);
+    card.parentNode.insertBefore(btn, card);
+    card.remove();                                             // 原本的空卡片
+    document.body.appendChild(bg);
+
+    const open = function () {
+      bg.classList.add('open'); document.body.style.overflow = 'hidden';
+      setTimeout(function () { const t = $('newDesTopic'); if (t) t.focus(); }, 0);
+    };
+    const close = function () { bg.classList.remove('open'); document.body.style.overflow = ''; try { btn.focus(); } catch (e) {} };
+    btn.onclick = open; x.onclick = close;
+    bg.addEventListener('mousedown', function (e) { if (e.target === bg) close(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && bg.classList.contains('open')) close(); });
+
+    // 新增成功 → 關閉面板並提示（沿用原本的新增函式，只在成功時多做這件事）
+    const orig = window.handleAddDesign;
+    if (typeof orig === 'function') {
+      window.handleAddDesign = function () {
+        const topic = (($('newDesTopic') || {}).value || '').trim();
+        const r = orig.apply(this, arguments);
+        // 原本的新增函式成功時會清空「項目主題」；主題空白被擋下時不會 → 以此判斷是否新增成功
+        if (topic && !(($('newDesTopic') || {}).value || '').trim()) {
+          close();
+          toast('✅ 已新增「' + topic + '」。若清單沒看到，請檢查篩選條件（例如「只看我的」或狀態篩選）。');
+        }
+        return r;
+      };
+      const add = $('btnAddDesign'); if (add) add.onclick = window.handleAddDesign;   // 按鈕原本綁的是舊函式，重新綁定
+    }
+  }
+  function toast(msg) {
+    let t = $('vgToast');
+    if (!t) {
+      t = document.createElement('div'); t.id = 'vgToast'; t.setAttribute('role', 'status');
+      t.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);max-width:92vw;background:var(--plum,#3A1F3F);color:#fff;' +
+        'padding:10px 16px;border-radius:12px;font-size:14px;z-index:1001;box-shadow:0 8px 24px rgba(0,0,0,.25)';
+      document.body.appendChild(t);
+    }
+    t.textContent = msg; t.style.display = '';
+    clearTimeout(t._h); t._h = setTimeout(function () { t.style.display = 'none'; }, 5000);
+  }
+  try { setupAddModal(); } catch (e) { if (window.console) console.warn('[app-list] 新增面板：', e); }
 
   // ───────── 包住原本的畫面函式 ─────────
   function wrap(name, post) {
