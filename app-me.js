@@ -43,6 +43,7 @@
     return f.includes(n);
   }
   const isMine = function (field) { return hasMe() && (isEveryone(field) || nameMatch(field)); };
+  window.VigorMe = { has: hasMe, isMine: function (f) { return isMine(f); } };   // 給 app-list.js 的「我的／全部」使用
 
   // ───────── 日期工具（期限是自由文字，如 12/10、12/10 18:00、2026/12/10、12月10日）─────────
   function today() {
@@ -192,25 +193,12 @@
     const chips = document.getElementById('todoChips');
     const list = document.getElementById('todoList');
     if (!list || !hasMe()) return;
-    if (chips && typeof TODOS !== 'undefined' && TODOS.length) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'chip' + (onlyMine ? ' on' : '');
-      b.textContent = '👤 只看我的';
-      b.onclick = function () {
-        onlyMine = !onlyMine;
-        try { localStorage.setItem(KEY_ONLY, onlyMine ? '1' : '0'); } catch (e) {}
-        window.renderTodos();
-      };
-      chips.appendChild(b);
-    }
     list.querySelectorAll('.todo-row').forEach(function (row) {
       const sp = row.querySelector('label.t span');
       if (!sp) return;
       const m = sp.textContent.match(/^(?:\[[^\]]*\]\s*)?\(([^)]*)\)/);   // 顯示格式：[分類] (負責人) 內容
       const mine = !!(m && isMine(m[1]));
       if (mine) { row.style.background = 'var(--accbg)'; row.style.borderRadius = '8px'; row.style.paddingLeft = '6px'; }
-      if (onlyMine && !mine) row.style.display = 'none';
     });
   }
 
