@@ -3,7 +3,6 @@
  *
  * 資料：一列＝一則推播。欄位：日期（2026-12-01）、頻道（LINE／FB商家）、主題、文案、設計、狀態、備註
  * 功能：可切換月份、今天標記、點日期看詳細；只在開頁面時讀一次，之後按「🔄 重新讀取」才更新；
- *       PM 讀自試算表「PM」欄；
  *       資料全部來自試算表（內建的 12 月資料已移除）。
  * 第一版為唯讀：要新增或修改，請直接在試算表編輯。
  */
@@ -48,15 +47,7 @@
   let vy = now.getFullYear(), vm = now.getMonth() + 1, selKey = null;
   const h2 = sec.querySelector('h2');
   const meta = sec.querySelector('p.meta');
-  function pmText() {                                                           // 本月各頻道的 PM（取自試算表「PM」欄）
-    const pre = vy + '-' + vm + '/', pm = { line: {}, po: {} };
-    Object.keys(byKey).forEach(function (k) {
-      if (k.indexOf(pre) !== 0) return;
-      byKey[k].forEach(function (r) { String(r.pm || '').split(/[、,，\/\s]+/).filter(Boolean).forEach(function (n) { pm[isLine(r) ? 'line' : 'po'][n] = 1; }); });
-    });
-    const f = function (o) { const a = Object.keys(o); return a.length ? a.join('、') : '未填'; };
-    return '📣 FB／商家 PM：' + f(pm.po) + '　📲 LINE PM：' + f(pm.line) + '（在試算表「PM」欄設定）。LINE 週二、四新客、週三舊客；商家只貼體驗價方案或案例。點日期看完整內容。';
-  }
+  const META_TXT = 'LINE 週二、四新客、週三舊客；商家只貼體驗價方案或案例。點日期看完整內容。';
   const nav = document.createElement('div');
   nav.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0';
   const mk = function (t, fn) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn-s'; b.textContent = t; b.onclick = fn; return b; };
@@ -80,7 +71,7 @@
       let txt;
       if (isLine(r)) txt = '📲 LINE 推播（' + (d.getDay() === 3 ? '舊客' : '新客') + '）：' + r.title + '｜文案：' + (r.writer || '未填') + '｜設計：' + (r.designer || '未填');
       else txt = '📣 ' + (String(r.channel || '').replace('FB商家', 'FB／商家') || '其他') + '：' + r.title + (r.writer ? '（' + r.writer + '）' : '') + (r.designer ? '｜設計：' + r.designer : '');
-      row.textContent = (done ? '✅ ' : '') + txt + (r.pm ? '｜PM：' + r.pm : '');
+      row.textContent = (done ? '✅ ' : '') + txt;
       full.appendChild(row);
       if (r.note) { const n = document.createElement('div'); n.style.cssText = 'margin:0 0 6px 1.4em;color:var(--mute,#666);font-size:13px;white-space:pre-wrap'; n.textContent = '備註：' + r.note; full.appendChild(n); }
     });
@@ -89,7 +80,7 @@
   function redraw() {
     lab.textContent = vy + ' / ' + pad(vm);
     if (h2) { h2.textContent = '📅 ' + vm + ' 月 FB／商家＋LINE 推播月曆 '; const sm = document.createElement('small'); sm.textContent = vy + '/' + pad(vm); h2.appendChild(sm); }
-    if (meta) meta.textContent = pmText();
+    if (meta) meta.textContent = META_TXT;
     note.textContent = Pushes.all().length ? '' : (loaded ? '試算表的 push_calendar 目前沒有資料，請確認是否已匯入。' : '資料讀取中…（若一直沒有資料，請確認已登入，再按「🔄 重新讀取」）');
     grid.textContent = '';
     ['一', '二', '三', '四', '五', '六', '日'].forEach(function (h) { const x = document.createElement('div'); x.className = 'ch'; x.textContent = '週' + h; grid.appendChild(x); });
