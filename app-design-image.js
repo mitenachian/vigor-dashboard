@@ -379,6 +379,8 @@
     });
   };
 
+  window.VigorImg = { open: openLightbox, src: toImgSrc, parse: parseUrls };   // 給 app-list.js 的縮圖使用
+
   // ───────── 啟動 ─────────
   injectStyle();
   injectAddInput();
