@@ -18,6 +18,10 @@
       '#mtgLive .mli{display:flex;gap:6px;margin:2px 0}#mtgLive .mli>span:first-child{flex:none;min-width:1.6em;text-align:right;color:var(--mute,#666)}' +
       '#mtgLive .mli>span:last-child{white-space:pre-wrap;min-width:0}' +
       '#mtgLive .mtbw{overflow-x:auto;margin:8px 0}#mtgLive table{border-collapse:collapse;width:100%;min-width:320px}' +
+      '.mtgSpin{display:inline-block;width:13px;height:13px;border:2px solid rgba(128,0,32,.25);border-top-color:var(--acc,#800020);border-radius:50%;animation:mtgspin .7s linear infinite;vertical-align:-2px;margin-right:6px}' +
+      '@keyframes mtgspin{to{transform:rotate(360deg)}}' +
+      '#mtgLive .mdoc{transition:opacity .15s}#mtgLive .mdoc.loading{opacity:.45;pointer-events:none}' +
+      '#mtgLive select:disabled,#mtgLive button:disabled{opacity:.6;cursor:not-allowed}' +
       '#mtgLive td{border:1px solid var(--line,#ddd);padding:6px 8px;vertical-align:top}' +
       '#mtgLive .mkv{margin:6px 0 10px;border:1px solid var(--line,#ddd);border-radius:10px;overflow:hidden}' +
       '#mtgLive .mkvr{padding:6px 10px;border-bottom:1px solid var(--line,#eee)}#mtgLive .mkvr>b{color:var(--acc,#800020)}' +
@@ -99,30 +103,52 @@
     $('#mtgInfo').textContent = (fromCache ? '（先顯示上次內容，更新中…）' : '更新於 ' + new Date(d.at).toLocaleString('zh-TW', { hour12: false }));
     const doc = $('#mtgDoc'); doc.textContent = ''; blocks(doc, d.blocks);
   }
-  let busy = false;
-  async function load(tabId, fresh) {
+  let busy = false, shownId = '';
+  const sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+  // 讀取狀態：按鈕顯示「讀取中」、選單鎖住、內容變淡、旁邊顯示旋轉圖示與文字，避免使用者以為沒反應或當機
+  function setBusy(on, label) {
+    const btn = $('#mtgRef'), info = $('#mtgInfo'), doc = $('#mtgDoc');
+    btn.disabled = on; $('#mtgSel').disabled = on;
+    btn.textContent = on ? '⏳ 讀取中…' : '🔄 重新讀取';
+    doc.classList.toggle('loading', on); doc.setAttribute('aria-busy', String(on));
+    if (on) { info.textContent = ''; const sp = document.createElement('span'); sp.className = 'mtgSpin'; info.append(sp, document.createTextNode(label || '讀取中，請稍候…')); }
+  }
+  // manual＝使用者按了「重新讀取」或切換分頁：一定要讓他看到有在讀取（至少停留 0.4 秒），也要明確告訴他結果
+  async function load(tabId, fresh, manual) {
     if (busy || Api.loginOpen()) return; busy = true;
-    $('#mtgRef').disabled = true;
+    const t0 = Date.now();
+    setBusy(true, manual ? (tabId && tabId !== shownId ? '正在讀取所選的會議記錄…' : '正在重新讀取最新內容…') : '更新中…');
+    let err = null;
     try {
       const d = await Api.post({ action: 'meeting_latest', tabId: tabId || '', fresh: fresh ? 1 : 0 });
-      show(d, false);
+      if (manual) await sleep(Math.max(0, 400 - (Date.now() - t0)));
+      show(d, false); shownId = d.cur.id;
       if (!tabId) try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) {}
     } catch (e) {
-      if (e.code === 'unauthorized' || e.code === 'no_session') { busy = false; return; }
-      host.style.display = host.style.display || '';
-      const info = $('#mtgInfo'); info.textContent = '無法更新：' + e.message;
-      if (host.style.display === 'none') {                          // 完全沒讀到：顯示內建內容並說明
-        host.style.display = ''; $('#mtgDoc').textContent = '無法讀取最新會議記錄（' + e.message + '），下方為內建的 115/12/2 內容。';
+      if (e.code === 'unauthorized' || e.code === 'no_session') { busy = false; setBusy(false); return; }
+      err = e;
+    }
+    busy = false; setBusy(false);
+    const info = $('#mtgInfo');
+    if (err) {
+      if (shownId) $('#mtgSel').value = shownId;                     // 讀取失敗：選單退回目前實際顯示的那一份
+      info.textContent = '❌ 無法更新：' + err.message + (manual ? '（目前顯示的是上一次的內容）' : '');
+      info.style.color = '#c62828';
+      if (host.style.display === 'none') {                            // 完全沒讀到：顯示內建內容並說明
+        host.style.display = ''; $('#mtgDoc').textContent = '無法讀取最新會議記錄（' + err.message + '），下方為內建的 115/12/2 內容。';
         $('#mtgSel').style.display = 'none'; $('#mtgOpen').style.display = 'none';
       }
-    } finally { busy = false; $('#mtgRef').disabled = false; }
+    } else {
+      info.style.color = '';
+      if (manual) info.textContent = '✅ 已更新：' + new Date().toLocaleTimeString('zh-TW', { hour12: false });
+    }
   }
-  $('#mtgSel').onchange = function () { load(this.value, false); };
-  $('#mtgRef').onclick = function () { load($('#mtgSel').value, true); };
+  $('#mtgSel').onchange = function () { load(this.value, false, true); };
+  $('#mtgRef').onclick = function () { load($('#mtgSel').value, true, true); };
 
-  try { const c = JSON.parse(localStorage.getItem(KEY)); if (c && c.cur && c.blocks) show(c, true); } catch (e) {}
-  load('', false);
+  try { const c = JSON.parse(localStorage.getItem(KEY)); if (c && c.cur && c.blocks) { show(c, true); shownId = c.cur.id; } } catch (e) {}
+  load('', false, false);
   setInterval(function () {
-    if (document.visibilityState === 'visible' && sec.classList.contains('on')) load($('#mtgSel').value || '', false);
+    if (document.visibilityState === 'visible' && sec.classList.contains('on')) load($('#mtgSel').value || '', false, false);
   }, REFRESH_MS);
 })();
