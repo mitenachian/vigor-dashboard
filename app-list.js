@@ -249,7 +249,7 @@
 
     const btn = document.createElement('button');
     btn.type = 'button'; btn.id = 'btnOpenDesAdd'; btn.className = 'btn-p';
-    btn.style.cssText = 'margin-top:12px;width:100%;padding:11px;font-size:15px';
+    btn.style.cssText = 'margin:0;width:auto;padding:8px 16px;font-size:14px;white-space:nowrap';
     btn.textContent = '➕ 新增設計圖任務指派';
 
     const bg = document.createElement('div'); bg.className = 'modal-bg'; bg.id = 'desAddModal';
@@ -259,7 +259,17 @@
     const x = document.createElement('button'); x.type = 'button'; x.className = 'btn-c'; x.textContent = '✕ 關閉'; x.setAttribute('aria-label', '關閉');
     hdr.append(title, x);
     box.append(hdr, form); bg.appendChild(box);
-    card.parentNode.insertBefore(btn, card);
+    // 按鈕放在上方狀態卡片（全部任務／待接案…）的旁邊；卡片排不下時會自動換到下一行
+    const stats = $('desStats');
+    if (stats) {
+      const row = document.createElement('div');
+      row.id = 'desStatRow'; row.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px';
+      stats.parentNode.insertBefore(row, stats);
+      stats.style.marginBottom = '0';
+      row.append(stats, btn);
+    } else {
+      btn.style.marginTop = '12px'; card.parentNode.insertBefore(btn, card);
+    }
     card.remove();                                             // 原本的空卡片
     document.body.appendChild(bg);
 
