@@ -161,8 +161,8 @@
   function stepPick(err) {
     body.textContent = '';
     const p = el('div'); p.style.cssText = 'font-size:14px;line-height:1.7';
-    p.append(el('div', '', '1. 先按「下載範本」，用 Excel 或 Google 試算表填好。'));
-    p.append(el('div', '', '2. 另存成 CSV（Excel：另存新檔 → CSV UTF-8；Google 試算表：下載 → CSV）。'));
+    p.append(el('div', '', '1. 將會議記錄貼到 GPT 整理行銷會議記錄的工具對話中。'));
+    p.append(el('div', '', '2. 下載 GPT 已經按規則整理好的 CSV 檔案。'));
     p.append(el('div', '', '3. 在下方選擇檔案，先預覽，確認沒問題才會寫入。'));
     const tip = el('div', '', '欄位：分類、任務（必填）、負責人（空白＝all）、期限（如 12/15）。一次最多 ' + MAX_ROWS + ' 筆、1 MB 內。');
     tip.style.cssText = 'color:var(--mute,#666);font-size:13px;margin-top:4px';
