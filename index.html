@@ -790,6 +790,7 @@ button, a, select, summary, label.t {
         <option value="衛教同意">衛教同意</option>
         <option value="短影音">短影音</option>
         <option value="春酒茶會">春酒茶會</option>
+        <option value="其他">其他</option>
       </select>
       <input type="text" id="newDesTopic" class="span-2" placeholder="項目主題（必填，如：12月聖誕市集主視覺）" maxlength="100">
       <select id="newDesStatus">
@@ -1692,7 +1693,7 @@ $('#btnSyncNow').onclick=()=>syncTodos(true);
 
 
 // Design tasks (`design_tasks`) sync, filter, add, edit, delete
-const DES_CATEGORIES = ['活動檔期','官網','全台廣告','北桃竹','台中','台南','高雄','美妝','周邊','推播','衛教同意','短影音','春酒茶會'];
+const DES_CATEGORIES = ['活動檔期','官網','全台廣告','北桃竹','台中','台南','高雄','美妝','周邊','推播','衛教同意','短影音','春酒茶會','其他'];
 const DES_STATUSES = ['待接案','製作中','待審核','已完成'];
 const CACHE_DES_KEY = 'vigor_design_tasks_cache_v1';
 
