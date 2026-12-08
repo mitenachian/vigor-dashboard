@@ -102,10 +102,11 @@
     const hdr = document.createElement('div'); hdr.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px';
     const h = document.createElement('b'); h.id = 'pcTitle'; h.style.fontSize = '16px';
     hdr.append(h, mkBtn('btn-c', '✕ 關閉', function () { closeForm(); }));
-    const form = document.createElement('div'); form.style.cssText = 'display:grid;gap:8px;grid-template-columns:minmax(0,1fr) minmax(0,1fr)';
+    const form = document.createElement('div'); form.style.cssText = 'display:grid;gap:8px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start';
     const fld = function (id, label, el, span) {
       const w = document.createElement('label'); w.style.cssText = 'display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--mute,#666)' + (span ? ';grid-column:1/-1' : '');
-      el.id = id; el.style.cssText = 'font:inherit;font-size:15px;padding:8px 10px;border:1px solid var(--lav,#ccc);border-radius:10px;background:var(--bg,#fff);color:var(--ink,#333);width:100%;box-sizing:border-box';
+      el.id = id; el.style.cssText = 'font:inherit;font-size:15px;padding:8px 10px;border:1px solid var(--lav,#ccc);border-radius:10px;background:var(--bg,#fff);color:var(--ink,#333);width:100%;box-sizing:border-box;margin:0;line-height:1.3' + (el.tagName === 'TEXTAREA' ? '' : ';height:44px;min-height:44px');
+      if (el.type === 'date') { el.style.webkitAppearance = 'none'; el.style.appearance = 'none'; el.style.minWidth = '0'; }
       w.append(document.createTextNode(label), el); form.appendChild(w); return el;
     };
     const inp = function (type, ph, max) { const i = document.createElement('input'); i.type = type; if (ph) i.placeholder = ph; if (max) i.maxLength = max; return i; };
