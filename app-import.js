@@ -92,7 +92,7 @@
     const head = parsed[0].map(function (h) { return nk(h).replace(/\s+/g, '').toLowerCase(); });
     const idx = {};
     Object.keys(HEAD).forEach(function (k) { idx[k] = head.findIndex(function (h) { return HEAD[k].indexOf(h) >= 0; }); });
-    if (idx.task < 0) return { fatal: '找不到「任務」欄。第一列必須是標題：分類、任務、負責人、期限（可先按「下載範本」）。目前讀到的標題：' + (parsed[0].map(clean).filter(Boolean).join('、') || '（空白）') };
+    if (idx.task < 0) return { fatal: '找不到「任務」欄。第一列必須是標題：分類、任務、負責人、期限（可）。目前讀到的標題：' + (parsed[0].map(clean).filter(Boolean).join('、') || '（空白）') };
     const data = parsed.slice(1).map(function (r, i) { return { r: r, line: i + 2 }; })
       .filter(function (o) { return o.r.some(function (c) { return clean(c) !== ''; }); });
     if (!data.length) return { fatal: '檔案只有標題列，沒有任何任務' };
@@ -167,19 +167,12 @@
     const tip = el('div', '', '欄位：分類、任務（必填）、負責人（空白＝all）、期限（如 12/15）。一次最多 ' + MAX_ROWS + ' 筆、1 MB 內。');
     tip.style.cssText = 'color:var(--mute,#666);font-size:13px;margin-top:4px';
     const row = el('div'); row.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0';
-    const dl = mkBtn('btn-s', '📄 下載範本', downloadTemplate);
     const file = el('input'); file.type = 'file'; file.accept = '.csv,text/csv'; file.id = 'tdImpFile';
     file.style.cssText = STY + ';padding:8px;flex:1 1 220px;min-width:0';
     file.onchange = function () { if (file.files && file.files[0]) onFile(file.files[0]); };
-    row.append(dl, file);
+    row.append(file);
     const e = el('div', '', err || ''); e.id = 'tdImpErr'; e.setAttribute('role', 'alert'); e.style.cssText = 'color:#c62828;font-size:14px;white-space:pre-wrap;min-height:18px';
     body.append(p, tip, row, e);
-  }
-
-  function downloadTemplate() {
-    const csv = '﻿分類,任務,負責人,期限\r\n醫美,範例：這列會被略過，請刪除,魚,12/15\r\nSPA,範例：負責人空白會填 all,,2026-12-20\r\n';
-    const a = el('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); a.download = '工作任務匯入範本.csv';
-    document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
   }
 
   function onFile(f) {
