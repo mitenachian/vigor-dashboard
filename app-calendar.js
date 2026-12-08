@@ -34,6 +34,7 @@
     });
     Object.keys(byKey).forEach(function (k) { byKey[k].sort(function (a, b) { return String(a.channel).localeCompare(String(b.channel)); }); });
   }
+  const isDone = function (r) { return /已發布|完成/.test(String(r.status || '')); };
   const isLine = function (r) { return /line/i.test(String(r.channel || '')); };
 
   // 給 app-me.js 的「今明兩天輪到我」使用
@@ -47,7 +48,7 @@
   let vy = now.getFullYear(), vm = now.getMonth() + 1, selKey = null;
   const h2 = sec.querySelector('h2');
   const meta = sec.querySelector('p.meta');
-  const META_TXT = 'LINE 週二、四新客、週三舊客；商家只貼體驗價方案或案例。點日期看完整內容。';
+  const META_TXT = 'LINE 週二、四新客、週三舊客；商家只貼體驗價方案或案例。✅ 已發布　⏳ 待處理。點日期看完整內容。';
   const nav = document.createElement('div');
   nav.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0';
   const mk = function (t, fn) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn-s'; b.textContent = t; b.onclick = fn; return b; };
@@ -76,11 +77,14 @@
     if (!list.length) { const s = document.createElement('div'); const sm = document.createElement('small'); sm.textContent = '這天沒有排程'; s.appendChild(sm); full.appendChild(s); }
     list.forEach(function (r) {
       const row = document.createElement('div'); row.style.cssText = 'margin:6px 0;display:flex;flex-wrap:wrap;gap:6px;align-items:flex-start;justify-content:space-between';
-      const done = /已發布|完成/.test(String(r.status || ''));
+      const done = isDone(r);
       let txt;
       if (isLine(r)) txt = '💚 LINE 推播（' + (d.getDay() === 3 ? '舊客' : '新客') + '）：' + r.title + '｜文案：' + (r.writer || '未填') + '｜設計：' + (r.designer || '未填');
       else txt = '🟦 ' + (String(r.channel || '').replace('FB商家', 'FB／商家') || '其他') + '：' + r.title + (r.writer ? '（' + r.writer + '）' : '') + (r.designer ? '｜設計：' + r.designer : '');
-      const tx = document.createElement('span'); tx.style.cssText = 'flex:1 1 220px;min-width:0'; tx.textContent = (done ? '✅ ' : '') + txt;
+      const tx = document.createElement('span'); tx.style.cssText = 'flex:1 1 220px;min-width:0'; tx.textContent = txt + ' ';
+      const bd = document.createElement('span'); bd.textContent = done ? '✅ 已發布' : '⏳ 待處理';
+      bd.style.cssText = 'display:inline-block;margin-left:4px;padding:1px 8px;border-radius:999px;font-size:12px;white-space:nowrap;' + (done ? 'background:#e6f4ea;color:#1b5e20' : 'background:#fff3e0;color:#8a5200');
+      tx.appendChild(bd);
       const acts = document.createElement('span'); acts.style.cssText = 'display:flex;gap:6px;flex:none';
       acts.append(mkBtn('btn-ed', '✏️ 修改', function () { openForm(r); }), mkBtn('btn-rm', '🗑️ 刪除', function () { removeRec(r); }));
       row.append(tx, acts);
@@ -200,7 +204,9 @@
       c.appendChild(n);
       (byKey[key] || []).forEach(function (r) {
         const x = document.createElement('span'); x.className = 'pill ' + (isLine(r) ? 'lp' : 'po');
-        x.textContent = (isLine(r) ? '💚 ' : '🟦 ') + r.title; c.appendChild(x);
+        const dn = isDone(r);
+        x.textContent = (isLine(r) ? '💚 ' : '🟦 ') + r.title + (dn ? ' ✅' : ' ⏳');
+        x.title = (dn ? '已發布' : '待處理') + '：' + r.title; if (dn) x.style.opacity = '.6'; c.appendChild(x);
       });
       c.onclick = function () { if (selCell) selCell.classList.remove('sel'); selCell = c; selKey = key; c.classList.add('sel'); detail(key, dd); };
       grid.appendChild(c);
