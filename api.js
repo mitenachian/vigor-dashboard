@@ -36,11 +36,19 @@ const Api = {
     try { const s = JSON.parse(localStorage.getItem(SK)); return s && s.token && s.exp > Date.now() ? s : null; }
     catch (e) { return null; }
   },
-  save(token, name) {
+  save(token, name, role) {
     try {
-      localStorage.setItem(SK, JSON.stringify({ token: token, name: name, exp: Date.now() + 7 * 864e5 - 36e5 }));
+      localStorage.setItem(SK, JSON.stringify({ token: token, name: name, role: role || '', exp: Date.now() + 7 * 864e5 - 36e5 }));
       localStorage.setItem('vigor_user', name);            // 讓「我的提醒」等功能知道是誰
     } catch (e) {}
+  },
+  role() { const s = Api.session(); return (s && s.role) || ''; },          // 身份別：主管／企劃／設計／客服（沒設定＝空字串）
+  async refreshMe() {                                                     // 向伺服器重新確認身份（管理者改了之後，不用重新登入）
+    const s = Api.session(); if (!s) return '';
+    const r = await Api.post({ action: 'me' });
+    const cur = Api.session();
+    if (cur && cur.token === s.token) { try { localStorage.setItem(SK, JSON.stringify(Object.assign({}, cur, { role: r.role || '' }))); } catch (e) {} }
+    return r.role || '';
   },
   afterLogin() { location.reload(); },
   logout() {
@@ -221,11 +229,11 @@ const Api = {
         if (mode === 'login') {
           const r = await Api.post({ action: 'login', name: name, password: pw }, true);
           if (r.mustChange) { setBusy(false); Api.setMode('change', { forced: true, name: name, oldPw: pw }, bg); return; }
-          Api.save(r.token, r.name);
+          Api.save(r.token, r.name, r.role);
           keepBusy = true; q('#vgS').textContent = '登入成功，載入中…'; Api.afterLogin();
         } else if (mode === 'change') {
           const r = await Api.post({ action: 'change_password', name: name, oldPassword: pw, newPassword: pw2 }, true);
-          Api.save(r.token, r.name);
+          Api.save(r.token, r.name, r.role);
           keepBusy = true; q('#vgS').textContent = '設定完成，載入中…'; Api.afterLogin();
         } else if (mode === 'forgot1') {
           await Api.post({ action: 'forgot_request', name: name }, true);
@@ -234,7 +242,7 @@ const Api = {
           return;
         } else {
           const r = await Api.post({ action: 'forgot_confirm', name: name, code: code, newPassword: pw2 }, true);
-          Api.save(r.token, r.name);
+          Api.save(r.token, r.name, r.role);
           keepBusy = true; q('#vgS').textContent = '重設完成，載入中…'; Api.afterLogin();
         }
       } catch (e) {
