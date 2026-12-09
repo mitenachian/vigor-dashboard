@@ -8,6 +8,28 @@
   'use strict';
 
   // ───────── 工具 ─────────
+  // 文字中的網址變成可點的連結（新視窗開啟）。只認 http/https；其餘一律當純文字，不經過 innerHTML。
+  function linkify(box, text) {
+    const re = /https?:\/\/[^\s<>"'`，。、；：！？）」』】》]+/gi;
+    let last = 0, m;
+    text = String(text);
+    while ((m = re.exec(text))) {
+      let url = m[0];
+      const tail = url.match(/[.,;:!?)\]]+$/);                 // 句尾的標點不算網址的一部分
+      if (tail) url = url.slice(0, -tail[0].length);
+      if (!/^https?:\/\/[^\s\/]+/i.test(url)) continue;
+      if (m.index > last) box.appendChild(document.createTextNode(text.slice(last, m.index)));
+      const a = document.createElement('a');
+      a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = url;
+      a.style.cssText = 'color:var(--acc,#800020);text-decoration:underline;word-break:break-all';
+      a.addEventListener('click', function (e) { e.stopPropagation(); });
+      box.appendChild(a);
+      last = m.index + url.length;
+      re.lastIndex = last;
+    }
+    if (last < text.length) box.appendChild(document.createTextNode(text.slice(last)));
+  }
+
   function parseUrls(s) {
     return String(s || '').split(/[\s,，、]+/).map(function (x) { return x.trim(); })
       .filter(function (x) { return /^https?:\/\//i.test(x); });   // 只接受 http(s)，避免奇怪的連結
@@ -162,6 +184,7 @@
       '.des-detail .des-lab{font-weight:600;color:var(--ink)}' +
       '.des-detail .des-copy{margin-top:3px;padding:8px 10px;background:var(--bg);border:1px solid var(--line);border-radius:8px;' +
       'color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere}' +
+      '.des-detail .des-copy a:hover{opacity:.75}' +
       '.des-cd{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--accbg,#EFE8F6);color:var(--acc,#800020)}' +
       '.des-cd.soon{background:#FFF3D6;color:#8a5a00}.des-cd.over{background:#FDE4E4;color:#b3261e}.des-cd.ok{background:#E6F4EA;color:#1e6b34}' +
       '@media (max-width:640px){.des-form textarea,.des-edit-grid textarea{font-size:16px}}';
@@ -432,7 +455,7 @@
       if (item.copy) {                                          // 圖片文案：自己一塊，多行顯示
         const blk = document.createElement('div'); blk.className = 'des-block';
         const lab = document.createElement('div'); lab.className = 'des-lab'; lab.textContent = '圖片文案';
-        const body = document.createElement('div'); body.className = 'des-copy'; body.textContent = item.copy;
+        const body = document.createElement('div'); body.className = 'des-copy'; linkify(body, item.copy);
         blk.append(lab, body); detail.appendChild(blk);
       }
       if (!detail.childNodes.length) detail.textContent = '尚無補充規格或文案';
