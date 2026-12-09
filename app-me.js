@@ -57,7 +57,9 @@
     }
     try { if (typeof mood === 'function') mood(false, true); } catch (e) {}   // 隱藏後重算「花苞→盛開」進度
   }
-  window.VigorMe = { has: hasMe, isMine: function (f) { return isMine(f); } };   // 給 app-list.js 的「我的／全部」使用
+  window.VigorMe = { has: hasMe, isMine: function (f) { return isMine(f); },
+    role: function () { return (typeof Api !== 'undefined' && Api.role) ? Api.role() : ''; },
+    isRole: function () { const r = window.VigorMe.role(); return Array.prototype.slice.call(arguments).indexOf(r) >= 0; } };   // 身份別（目前只顯示，尚未限制功能）   // 給 app-list.js 的「我的／全部」使用
 
   // ───────── 日期工具（期限是自由文字，如 12/10、12/10 18:00、2026/12/10、12月10日）─────────
   function today() {
@@ -242,7 +244,8 @@
     const btn = document.getElementById('btnOpenSyncCfg');
     if (!btn) return;
     if (window.VIGOR_AUTH) {                     // 個人登入模式：身分就是登入的人
-      btn.textContent = hasMe() ? '👤 ' + ME + '（登出）' : '👤 未登入';
+      const rl = (typeof Api !== 'undefined' && Api.role) ? Api.role() : '';
+      btn.textContent = hasMe() ? '👤 ' + ME + (rl ? '｜' + rl : '') + '（登出）' : '👤 未登入';
       btn.onclick = function () { if (hasMe()) Api.logout(); else Api.showLogin(); };
       return;
     }
@@ -304,6 +307,9 @@
 
   // ───────── 啟動 ─────────
   updateBtn();
+  if (window.VIGOR_AUTH && typeof Api !== 'undefined' && Api.session && Api.session()) {          // 在背景確認最新身份；失敗（離線等）就沿用上次的
+    try { Api.refreshMe().then(updateBtn, function () {}); } catch (e) {}
+  }
   applyOwnerOnly();
   fillAssigner('');
   if (!ME && !window.VIGOR_AUTH) openPicker();
