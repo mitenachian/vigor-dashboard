@@ -40,6 +40,7 @@ const Api = {
     try {
       localStorage.setItem(SK, JSON.stringify({ token: token, name: name, role: role || '', exp: Date.now() + 7 * 864e5 - 36e5 }));
       localStorage.setItem('vigor_user', name);            // 讓「我的提醒」等功能知道是誰
+      try { sessionStorage.removeItem('vigor_dalert'); } catch (e) {}   // 重新登入 → 待接案提醒可再跳一次
     } catch (e) {}
   },
   role() { const s = Api.session(); return (s && s.role) || ''; },          // 身份別：主管／企劃／設計／客服（沒設定＝空字串）
@@ -48,6 +49,7 @@ const Api = {
     const r = await Api.post({ action: 'me' });
     const cur = Api.session();
     if (cur && cur.token === s.token) { try { localStorage.setItem(SK, JSON.stringify(Object.assign({}, cur, { role: r.role || '' }))); } catch (e) {} }
+    try { window.dispatchEvent(new Event('vigor-role')); } catch (e) {}   // 身份確認完成，讓依身份顯示的功能（例如設計師的待接案提醒）重新判斷
     return r.role || '';
   },
   afterLogin() { location.reload(); },
