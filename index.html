@@ -142,6 +142,8 @@ pre.gs{background:#221624;color:#f9e8ee;padding:10px;border-radius:10px;font-siz
 .des-form input,.des-form select{font:inherit;padding:7px 10px;border:1px solid var(--lav);border-radius:10px;background:var(--bg);color:var(--ink);font-size:13px;width:100%}
 .des-form input:focus,.des-form select:focus{outline:2px solid var(--acc);outline-offset:1px}
 .des-form .span-2{grid-column:span 2}
+.des-form .span-full{grid-column:1 / -1}
+.des-form .des-row-top{grid-column:1 / -1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}   /* 分類、進度狀態同一排、等寬 */
 @media (max-width:640px){.des-form .span-2{grid-column:span 1}}
 .des-item{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:8px}
 .des-top{display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:8px}
@@ -776,29 +778,31 @@ button, a, select, summary, label.t {
   <div class="card" style="margin-top:12px">
     <b>➕ 新增設計圖任務指派</b>
     <div class="des-form" id="desAddForm">
-      <select id="newDesCat">
-        <option value="活動檔期">活動檔期</option>
-        <option value="官網">官網</option>
-        <option value="全台廣告">全台廣告</option>
-        <option value="北桃竹">北桃竹</option>
-        <option value="台中">台中</option>
-        <option value="台南">台南</option>
-        <option value="高雄">高雄</option>
-        <option value="美妝">美妝</option>
-        <option value="周邊">周邊</option>
-        <option value="推播">推播</option>
-        <option value="衛教同意">衛教同意</option>
-        <option value="短影音">短影音</option>
-        <option value="春酒茶會">春酒茶會</option>
-        <option value="其他">其他</option>
-      </select>
-      <input type="text" id="newDesTopic" class="span-2" placeholder="項目主題（必填，如：12月聖誕市集主視覺）" maxlength="100">
-      <select id="newDesStatus">
-        <option value="待接案">待接案</option>
-        <option value="製作中">製作中</option>
-        <option value="待審核">待審核</option>
-        <option value="已完成">已完成</option>
-      </select>
+      <div class="des-row-top">
+        <select id="newDesCat">
+          <option value="活動檔期">活動檔期</option>
+          <option value="官網">官網</option>
+          <option value="全台廣告">全台廣告</option>
+          <option value="北桃竹">北桃竹</option>
+          <option value="台中">台中</option>
+          <option value="台南">台南</option>
+          <option value="高雄">高雄</option>
+          <option value="美妝">美妝</option>
+          <option value="周邊">周邊</option>
+          <option value="推播">推播</option>
+          <option value="衛教同意">衛教同意</option>
+          <option value="短影音">短影音</option>
+          <option value="春酒茶會">春酒茶會</option>
+          <option value="其他">其他</option>
+        </select>
+        <select id="newDesStatus">
+          <option value="待接案">待接案</option>
+          <option value="製作中">製作中</option>
+          <option value="待審核">待審核</option>
+          <option value="已完成">已完成</option>
+        </select>
+      </div>
+      <input type="text" id="newDesTopic" class="span-full" placeholder="項目主題（必填，如：12月聖誕市集主視覺）" maxlength="100">
       <input type="text" id="newDesCopy" class="span-2" placeholder="圖片文案（主標／副標／重點文案）" maxlength="200">
       <input type="text" id="newDesSize" placeholder="圖片尺寸（如：1080x1080）" maxlength="60">
       <input type="text" id="newDesStyle" class="span-2" placeholder="參考風格（如：聖誕氛圍、酒紅＋香檳金）" maxlength="160">
