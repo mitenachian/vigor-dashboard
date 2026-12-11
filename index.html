@@ -675,7 +675,7 @@ button, a, select, summary, label.t {
 <button data-t="caltab">📅 12月推播月曆</button>
 <button data-t="promotab">🛍️ 檔期方案</button>
 <button data-t="mtgtab">📝 行銷會議</button>
-<button data-t="links">🔗 工作連結 (10)</button>
+<button data-t="links" id="navLinks">🔗 工作連結</button>
 <button data-t="sop">📋 工作 SOP</button>
 <button data-t="plan">🎨 2027 檔期</button>
 <button data-t="destab">🎨 設計指派</button>
@@ -736,7 +736,7 @@ button, a, select, summary, label.t {
 <section id="mtgtab"><h2>📝 最近一次行銷會議（115/12/2 週三，記錄：幼） <small id="mcnt"></small></h2><p class="meta">依會議記錄整理的待辦。</p><div id="mlist"></div><div class="card" id="mtgStatic" style="margin:8px 0"><b>📊 客服數據</b><br><small>2026/11 預約 711、到店 467（新+舊）<br>同期比：預約 +153 人（+27%），到店 +104 人（+29%）<br>未綁定討論：次數或內容；客服測試問看看原美學用 BA 照</small></div></section>
 
 <section id="links">
-<h2>🔗 維格行銷工作連結（10 項／11 個入口）</h2>
+<h2>🔗 維格行銷工作連結 <small id="linkCnt"></small></h2>
 <p class="meta">快速開啟常用工作表、文件、素材庫與官網入口。</p>
 <div class="chips" id="linkFilterChips"></div>
 <div class="qlinks" id="allLinks"></div>
@@ -867,7 +867,13 @@ const LINKS=[
   {id:'l8',cat:'廣告與數據',title:'每月 Google 評論統計表',sub:'Google Sheets｜各分店上月評論數據統計',url:'https://docs.google.com/spreadsheets/d/19Lvj-gepW5rJsWMFrDGqSdUnWhU3yzjRAWq7nPe7mts/edit?gid=1878361659#gid=1878361659',top:false},
   {id:'l9',cat:'廣告與數據',title:'LINE 綁定數據統計表',sub:'Google Sheets｜各分店 LINE 綁定人數統計',url:'https://docs.google.com/spreadsheets/d/19Lvj-gepW5rJsWMFrDGqSdUnWhU3yzjRAWq7nPe7mts/edit?gid=705485290#gid=705485290',top:false},
   {id:'l10a',cat:'官網與後台',title:'維格醫美官網（前台）',sub:'vigorbeauty_2026｜官網首頁與療程頁面',url:'https://test82.grnet.com.tw/vigorbeauty_2026/',top:false},
-  {id:'l10b',cat:'官網與後台',title:'維格醫美官網後台',sub:'vigorbeauty_2026/admin｜內容更新與管理',url:'https://test82.grnet.com.tw/vigorbeauty_2026/admin',top:false}
+  {id:'l10b',cat:'官網與後台',title:'維格醫美官網後台',sub:'vigorbeauty_2026/admin｜內容更新與管理',url:'https://test82.grnet.com.tw/vigorbeauty_2026/admin',top:false},
+  {id:'l11',cat:'院內文件與影片',title:'諮詢本 Excel',sub:'Google Sheets｜諮詢本資料表',url:'https://docs.google.com/spreadsheets/d/1C9RF4Y31jVOfucX237GjJ-HKjqFsPUGU6ByUQL6oWkM/edit?pli=1&gid=277240398#gid=277240398',top:false},
+  {id:'l12',cat:'院內文件與影片',title:'諮詢本資料夾',sub:'Google Drive 資料夾｜諮詢本相關檔案',url:'https://drive.google.com/drive/u/0/folders/1nAQBCb-bfu1_AIH5D7sBJY7nEko1dJwy',top:false},
+  {id:'l13',cat:'院內文件與影片',title:'衛教單 Excel',sub:'Google Sheets｜衛教單資料表',url:'https://docs.google.com/spreadsheets/d/10RExYIXluUBDHr1w9k23bJuK0sfS5Rapbjbh28lMsBM/edit?gid=0#gid=0',top:false},
+  {id:'l14',cat:'院內文件與影片',title:'衛教單（現場可自行列印檔案）',sub:'Google Drive 資料夾｜現場列印用檔案',url:'https://drive.google.com/drive/u/2/folders/1Wx1bBCJ7RX5aqkIMBSPfWy1yoDZkNMEu',top:false},
+  {id:'l15',cat:'院內文件與影片',title:'同意書資料夾',sub:'Google Drive 資料夾｜各類同意書檔案',url:'https://drive.google.com/drive/u/0/folders/1wGmZGNhERUcLQKIIqsVijO-kzGTaQ6lb',top:false},
+  {id:'l16',cat:'院內文件與影片',title:'院內影片下載區',sub:'Google Drive 資料夾｜院內影片下載',url:'https://drive.google.com/drive/u/0/folders/1Y1GuN2znQXtg8Fzg65VcP4dzAywpwALP',top:false}
 ];
 
 function renderLinkCard(item){
@@ -904,7 +910,7 @@ function renderLinkCard(item){
       const b=document.createElement('button');
       b.type='button';
       b.className='chip'+(c===activeCat?' on':'');
-      b.textContent=c==='全部'?`全部（10項／${LINKS.length}連結）`:c;
+      b.textContent=c==='全部'?`全部（${LINKS.length}）`:c;
       b.onclick=()=>{activeCat=c;drawAll()};
       chipsBox.appendChild(b);
     });
@@ -912,6 +918,8 @@ function renderLinkCard(item){
     LINKS.filter(x=>activeCat==='全部'||x.cat===activeCat).forEach(x=>allBox.appendChild(renderLinkCard(x)));
   }
   drawAll();
+  const lc=$('#linkCnt'); if(lc) lc.textContent='（共 '+LINKS.length+' 個入口）';
+  const nl=$('#navLinks'); if(nl) nl.textContent='🔗 工作連結 ('+LINKS.length+')';
 })();
 
 
