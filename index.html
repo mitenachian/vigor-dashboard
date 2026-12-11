@@ -100,7 +100,9 @@ nav button{border-radius:12px 12px 0 0}nav button:hover{background:var(--accbg)}
 .lcard{display:flex;flex-direction:column;justify-content:space-between;gap:4px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;color:var(--ink);text-decoration:none;transition:transform .2s,box-shadow .2s,border-color .2s}
 .lcard:hover{transform:translateY(-2px);box-shadow:0 6px 14px rgba(107,31,47,.14);border-color:var(--acc)}
 .lbadge{font-size:11px;background:var(--accbg);color:var(--acc);border-radius:6px;padding:1px 7px;align-self:flex-start}
-.ltitle{font-weight:600;font-size:14px;line-height:1.4}
+.ltitle{font-weight:600;font-size:14px;line-height:1.4;display:flex;gap:8px;align-items:flex-start}
+.licon{font-size:22px;line-height:1.2;flex:none;width:26px;text-align:center}
+.ltxt{min-width:0;overflow-wrap:anywhere}
 .lsub{font-size:12px;color:var(--mute)}
 .modal-bg{position:fixed;inset:0;background:rgba(58,31,63,.45);display:none;align-items:flex-start;justify-content:center;padding:max(24px,env(safe-area-inset-top,24px)) 16px 24px;overflow-y:auto;z-index:999}
 .modal-bg.open{display:flex}
@@ -857,7 +859,7 @@ $('#btnToLinks').onclick=()=>openTab('links');
 
 // 10 links provided by user (with website + admin as 10a/10b)
 const LINKS=[
-  {id:'l1',cat:'會議與檔期',title:'行銷會議記錄',sub:'Google Doc｜會議決策與各組待辦',url:'https://docs.google.com/document/d/1yr-ClS6ptQ_f7Maf44Rmx7iX3VKoYt9jKiHet3uwGww/edit?usp=sharing',top:true},
+  {id:'l1',cat:'會議與檔期',icon:'📝',title:'行銷會議記錄',sub:'Google Doc｜會議決策與各組待辦',url:'https://docs.google.com/document/d/1yr-ClS6ptQ_f7Maf44Rmx7iX3VKoYt9jKiHet3uwGww/edit?usp=sharing',top:true},
   {id:'l2',cat:'會議與檔期',title:'活動排程（目前：12月排程）',sub:'Google Sheets（gid=788392511）｜每月對應分頁',url:'https://docs.google.com/spreadsheets/d/11RVfeMhmvt3xu96SJV34UXfgxjV6J7PaS_301xMi9Rk/edit?gid=788392511#gid=788392511',top:true},
   {id:'l3',cat:'推播與素材',title:'LINE 推播排程',sub:'Google Sheets｜新客／舊客推播與負責人',url:'https://docs.google.com/spreadsheets/d/1ucNH0G6vbrcuWDzmZck1aZG3e-xwTC55z7qi9nODK9s/edit?pli=1&gid=184655868#gid=184655868',top:true},
   {id:'l4',cat:'會議與檔期',title:'檔期方案（目前：12月方案）',sub:'Google Sheets（gid=964747979）｜每月對應方案表',url:'https://docs.google.com/spreadsheets/d/11RVfeMhmvt3xu96SJV34UXfgxjV6J7PaS_301xMi9Rk/edit?pli=1&gid=964747979#gid=964747979',top:true},
@@ -879,6 +881,17 @@ const LINKS=[
   {id:'l18',cat:'廠商交機',title:'廠商行銷包總表 Excel',sub:'Google Sheets｜廠商行銷包總表',url:'https://docs.google.com/spreadsheets/d/1b3WCV1wgq1i44zS3ho-iN1FbYdk_lzO6hVEuYY0jBjM/edit?usp=sharing',top:false}
 ];
 
+// 圖示：個別連結可寫 icon 指定；沒指定就依網址判斷檔案類型。分類另有各自的圖示。
+const CAT_ICON={'會議與檔期':'📅','推播與素材':'📣','廣告與數據':'📈','官網與後台':'🌐','院內文件':'📄','院內影片':'🎬','廠商交機':'🤝'};
+function linkIcon(item){
+  if(item.icon)return item.icon;
+  const u=String(item.url||'');
+  if(/docs\.google\.com\/spreadsheets/i.test(u))return '📊';
+  if(/docs\.google\.com\/document/i.test(u))return '📄';
+  if(/drive\.google\.com\/.*folders/i.test(u))return '📁';
+  return '🌐';
+}
+const catLabel=c=>(CAT_ICON[c]?CAT_ICON[c]+' ':'')+c;
 function renderLinkCard(item){
   const a=document.createElement('a');
   a.className='lcard';
@@ -887,10 +900,12 @@ function renderLinkCard(item){
   a.rel='noopener noreferrer';
   const badge=document.createElement('span');
   badge.className='lbadge';
-  badge.textContent=item.cat;
+  badge.textContent=catLabel(item.cat);
   const title=document.createElement('div');
   title.className='ltitle';
-  title.textContent=item.title;
+  const ic=document.createElement('span');ic.className='licon';ic.setAttribute('aria-hidden','true');ic.textContent=linkIcon(item);
+  const tx=document.createElement('span');tx.className='ltxt';tx.textContent=item.title;
+  title.append(ic,tx);
   const sub=document.createElement('div');
   sub.className='lsub';
   sub.textContent=item.sub;
@@ -913,7 +928,7 @@ function renderLinkCard(item){
       const b=document.createElement('button');
       b.type='button';
       b.className='chip'+(c===activeCat?' on':'');
-      b.textContent=c==='全部'?`全部（${LINKS.length}）`:c;
+      b.textContent=c==='全部'?`全部（${LINKS.length}）`:catLabel(c);
       b.onclick=()=>{activeCat=c;drawAll()};
       chipsBox.appendChild(b);
     });
