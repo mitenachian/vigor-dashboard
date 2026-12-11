@@ -83,7 +83,7 @@
       else txt = '🟦 ' + (String(r.channel || '').replace('FB商家', 'FB／商家') || '其他') + '：' + r.title + (r.writer ? '（' + r.writer + '）' : '') + (r.designer ? '｜設計：' + r.designer : '');
       const tx = document.createElement('span'); tx.style.cssText = 'flex:1 1 220px;min-width:0'; tx.textContent = txt + ' ';
       const bd = document.createElement('span'); bd.textContent = done ? '✅ 已發布' : '⏳ 待處理';
-      bd.style.cssText = 'display:inline-block;margin-left:4px;padding:1px 8px;border-radius:999px;font-size:12px;white-space:nowrap;' + (done ? 'background:#e6f4ea;color:#1b5e20' : 'background:#fff3e0;color:#8a5200');
+      bd.style.cssText = 'display:inline-block;margin-left:4px;padding:1px 8px;border-radius:999px;font-size:13px;white-space:nowrap;' + (done ? 'background:#e6f4ea;color:#1b5e20' : 'background:#fff3e0;color:#8a5200');
       tx.appendChild(bd);
       const acts = document.createElement('span'); acts.style.cssText = 'display:flex;gap:6px;flex:none';
       acts.append(mkBtn('btn-ed', '✏️ 修改', function () { openForm(r); }), mkBtn('btn-rm', '🗑️ 刪除', function () { removeRec(r); }));
@@ -108,7 +108,7 @@
     hdr.append(h, mkBtn('btn-c', '✕ 關閉', function () { closeForm(); }));
     const form = document.createElement('div'); form.style.cssText = 'display:grid;gap:8px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start';
     const fld = function (id, label, el, span) {
-      const w = document.createElement('label'); w.style.cssText = 'display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--mute,#666)' + (span ? ';grid-column:1/-1' : '');
+      const w = document.createElement('label'); w.style.cssText = 'display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--mute,#666)' + (span ? ';grid-column:1/-1' : '');
       el.id = id; el.style.cssText = 'font:inherit;font-size:15px;padding:8px 10px;border:1px solid var(--lav,#ccc);border-radius:10px;background:var(--bg,#fff);color:var(--ink,#333);width:100%;box-sizing:border-box;margin:0;line-height:1.3' + (el.tagName === 'TEXTAREA' ? '' : ';height:44px;min-height:44px');
       if (el.type === 'date') { el.style.webkitAppearance = 'none'; el.style.appearance = 'none'; el.style.minWidth = '0'; }
       w.append(document.createTextNode(label), el); form.appendChild(w); return el;
