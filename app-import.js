@@ -220,7 +220,7 @@
       const cells = [String(it.line), null, it.category, it.task, it.owner, it.due, it.notes.join('；')];
       cells.forEach(function (t, i) {
         const c = el('td'); c.style.cssText = 'padding:6px 8px;vertical-align:top;' + (i === 3 ? 'min-width:180px;overflow-wrap:anywhere' : i === 6 ? 'min-width:160px;overflow-wrap:anywhere;color:var(--mute,#666)' : 'white-space:nowrap');
-        if (i === 1) { const b = el('span', '', L[0]); b.style.cssText = 'display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;white-space:nowrap;color:' + L[1] + ';background:' + L[2]; c.appendChild(b); }
+        if (i === 1) { const b = el('span', '', L[0]); b.style.cssText = 'display:inline-block;padding:1px 8px;border-radius:999px;font-size:13px;white-space:nowrap;color:' + L[1] + ';background:' + L[2]; c.appendChild(b); }
         else c.textContent = t;
         tr.appendChild(c);
       });
