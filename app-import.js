@@ -53,6 +53,18 @@
     return rows;
   }
 
+  // 貼上的文字：去掉 ``` 外框；Markdown 表格（| 分類 | 任務 |）轉成列；其餘（CSV、Tab、分號）交給 parseCsv
+  function parseText(text) {
+    text = String(text).replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').trim();
+    text = text.replace(/^```[^\n]*\n/, '').replace(/\n```\s*$/, '').trim();
+    const lines = text.split('\n').filter(function (l) { return l.trim() !== ''; });
+    if (lines.length && /^\s*\|/.test(lines[0])) {
+      return lines.filter(function (l) { return !/^\s*\|?[\s:|\-]+\|?\s*$/.test(l) || /[^\s:|\-]/.test(l); })
+        .map(function (l) { return l.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(function (c) { return c.trim(); }); });
+    }
+    return parseCsv(text);
+  }
+
   function decode(buf) {
     const TD = window.TextDecoder || (typeof TextDecoder !== 'undefined' ? TextDecoder : null);
     if (!TD) throw new Error('這個瀏覽器無法讀取檔案，請換用較新的瀏覽器');
@@ -151,7 +163,7 @@
   }
   function open() {
     if (!modal) modal = buildModal();
-    state = null; stepPick();
+    state = null; lastText = ''; stepPick();
     modal.classList.add('open'); document.body.style.overflow = 'hidden';
   }
   function close() { if (modal) modal.classList.remove('open'); document.body.style.overflow = ''; }
@@ -162,17 +174,36 @@
     body.textContent = '';
     const p = el('div'); p.style.cssText = 'font-size:14px;line-height:1.7';
     p.append(el('div', '', '1. 將會議記錄貼到 GPT 整理行銷會議記錄的工具對話中。'));
-    p.append(el('div', '', '2. 下載 GPT 已經按規則整理好的 CSV 檔案。'));
-    p.append(el('div', '', '3. 在下方選擇檔案，先預覽，確認沒問題才會寫入。'));
-    const tip = el('div', '', '欄位：分類、任務（必填）、負責人（空白＝all）、期限（如 12/15）。一次最多 ' + MAX_ROWS + ' 筆、1 MB 內。');
+    p.append(el('div', '', '2. 複製 GPT 整理好的內容，貼到下方的框裡（也可以選擇下載好的 CSV 檔案）。'));
+    p.append(el('div', '', '3. 按「預覽」，確認沒問題才會寫入。'));
+    const tip = el('div', '', '欄位：分類、任務（必填）、負責人（空白＝all）、期限（如 12/15）。第一列要有標題。一次最多 ' + MAX_ROWS + ' 筆。');
     tip.style.cssText = 'color:var(--mute,#666);font-size:13px;margin-top:4px';
-    const row = el('div'); row.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0';
+    const ta = el('textarea'); ta.id = 'tdImpText'; ta.rows = 7; ta.spellcheck = false;
+    ta.placeholder = '分類,任務,負責人,期限\n醫美,更新 12 月素材,魚,12/20\n（把 GPT 整理好的內容貼在這裡；也可以直接貼從 Excel／Google 試算表複製的表格）';
+    ta.style.cssText = STY + ';width:100%;box-sizing:border-box;padding:8px 10px;margin-top:10px;resize:vertical;font-family:inherit;font-size:14px;line-height:1.5';
+    const row = el('div'); row.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0';
+    const go = mkBtn('btn-p', '🔍 預覽', function () { onText(ta.value); }); go.id = 'tdImpPreview';
+    const or = el('span', '', '或'); or.style.cssText = 'color:var(--mute,#666);font-size:13px';
     const file = el('input'); file.type = 'file'; file.accept = '.csv,text/csv'; file.id = 'tdImpFile';
-    file.style.cssText = STY + ';padding:8px;flex:1 1 220px;min-width:0';
+    file.style.cssText = STY + ';padding:6px;flex:1 1 200px;min-width:0';
     file.onchange = function () { if (file.files && file.files[0]) onFile(file.files[0]); };
-    row.append(file);
+    row.append(go, or, file);
     const e = el('div', '', err || ''); e.id = 'tdImpErr'; e.setAttribute('role', 'alert'); e.style.cssText = 'color:#c62828;font-size:14px;white-space:pre-wrap;min-height:18px';
-    body.append(p, tip, row, e);
+    body.append(p, tip, ta, row, e);
+    ta.value = lastText;                                          // 回上一步或出錯時，貼過的內容還在，不用重貼
+  }
+
+  let lastText = '';
+  function onText(t) {
+    t = String(t || '');
+    lastText = t;
+    if (!t.trim()) return stepPick('請先把內容貼在上方的框裡。');
+    if (t.length > MAX_BYTES) return stepPick('內容太長（超過 1 MB），請分成幾次貼上。');
+    let res;
+    try { res = analyze(parseText(t)); } catch (e) { return stepPick(e.message || '無法解析貼上的內容'); }
+    if (res.fatal) return stepPick(res.fatal);
+    state = { items: res.items, extra: res.extra, name: '貼上的內容', dup: false, importId: newImportId() };
+    stepPreview();
   }
 
   function onFile(f) {
@@ -202,7 +233,7 @@
     body.textContent = '';
     const nOk = countOf('ok'), nDup = countOf('dup'), nErr = countOf('err'), nSkip = countOf('skip');
     const sum = el('div'); sum.style.cssText = 'font-size:14px;margin-bottom:6px';
-    sum.textContent = '檔案「' + state.name + '」共 ' + state.items.length + ' 筆：可匯入 ' + nOk + '、重複 ' + nDup + '、有問題 ' + nErr + (nSkip ? '、略過 ' + nSkip : '') + '。這是預覽，還沒有寫入任何資料。';
+    sum.textContent = (state.name === '貼上的內容' ? '貼上的內容' : '檔案「' + state.name + '」') + ' 共 ' + state.items.length + ' 筆：可匯入 ' + nOk + '、重複 ' + nDup + '、有問題 ' + nErr + (nSkip ? '、略過 ' + nSkip : '') + '。這是預覽，還沒有寫入任何資料。';
     body.appendChild(sum);
     if (state.extra.length) { const w = el('div', '', 'ℹ️ 這些欄位不在匯入範圍，已忽略：' + state.extra.join('、')); w.style.cssText = 'font-size:13px;color:var(--mute,#666);margin-bottom:6px'; body.appendChild(w); }
     if (nErr) { const w = el('div', '', '⚠️ 「有問題」的列不會被匯入。你可以先匯入其他列，之後修正檔案再匯入這幾列。'); w.style.cssText = 'font-size:13px;color:#b71c1c;margin-bottom:6px'; body.appendChild(w); }
@@ -315,5 +346,5 @@
   }
   try { setup(); } catch (e) { if (window.console) console.warn('[app-import]', e); }
 
-  window.VigorImport = { parseCsv: parseCsv, analyze: analyze, normDue: normDue, normOwner: normOwner, open: open };
+  window.VigorImport = { parseCsv: parseCsv, parseText: parseText, analyze: analyze, normDue: normDue, normOwner: normOwner, open: open };
 })();
