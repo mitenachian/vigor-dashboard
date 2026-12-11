@@ -60,7 +60,7 @@
       if (t.size) bits.push('尺寸：' + t.size);
       if (t.launchTime) bits.push('上線：' + t.launchTime);
       bits.push(String(t.designer || '').trim() ? '已指定給你' : '尚未指定設計師');
-      const sub = el('div', '', bits.join('｜')); sub.style.cssText = 'font-size:12px;color:var(--mute,#666);margin-top:2px';
+      const sub = el('div', '', bits.join('｜')); sub.style.cssText = 'font-size:13px;color:var(--mute,#666);margin-top:2px';
       r.append(top, sub); ul.appendChild(r);
     });
     m.append(h, p, ul);
