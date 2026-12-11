@@ -185,7 +185,7 @@
       '.des-detail .des-copy{margin-top:3px;padding:8px 10px;background:var(--bg);border:1px solid var(--line);border-radius:8px;' +
       'color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere}' +
       '.des-detail .des-copy a:hover{opacity:.75}' +
-      '.des-cd{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--accbg,#EFE8F6);color:var(--acc,#800020)}' +
+      '.des-cd{display:inline-block;font-size:13px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--accbg,#EFE8F6);color:var(--acc,#800020)}' +
       '.des-cd.soon{background:#FFF3D6;color:#8a5a00}.des-cd.over{background:#FDE4E4;color:#b3261e}.des-cd.ok{background:#E6F4EA;color:#1e6b34}' +
       '@media (max-width:640px){.des-form textarea,.des-edit-grid textarea{font-size:16px}}';
     document.head.appendChild(st);
