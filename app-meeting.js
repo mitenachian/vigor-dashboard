@@ -135,7 +135,7 @@
       info.textContent = '❌ 無法更新：' + err.message + (manual ? '（目前顯示的是上一次的內容）' : '');
       info.style.color = '#c62828';
       if (host.style.display === 'none') {                            // 完全沒讀到：顯示內建內容並說明
-        host.style.display = ''; $('#mtgDoc').textContent = '無法讀取最新會議記錄（' + err.message + '），下方為內建的 115/12/2 內容。';
+        host.style.display = ''; $('#mtgDoc').textContent = '無法讀取最新會議記錄（' + err.message + '），請稍後按「重新讀取」再試。';
         $('#mtgSel').style.display = 'none'; $('#mtgOpen').style.display = 'none';
       }
     } else {
