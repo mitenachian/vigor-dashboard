@@ -677,7 +677,7 @@ button, a, select, summary, label.t {
 <button data-t="caltab">📅 12月推播月曆</button>
 <button data-t="promotab">🛍️ 檔期方案</button>
 <button data-t="mtgtab">📝 行銷會議</button>
-<button data-t="links" id="navLinks">🔗 工作連結</button>
+<button data-t="links" id="navLinks">🔗 任意門</button>
 <button data-t="sop">📋 工作 SOP</button>
 <button data-t="plan">🎨 2027 檔期</button>
 <button data-t="destab">🎨 設計指派</button>
@@ -937,7 +937,7 @@ function renderLinkCard(item){
   }
   drawAll();
   const lc=$('#linkCnt'); if(lc) lc.textContent='（共 '+LINKS.length+' 個入口）';
-  const nl=$('#navLinks'); if(nl) nl.textContent='🔗 工作連結 ('+LINKS.length+')';
+  const nl=$('#navLinks'); if(nl) nl.textContent='🔗 任意門 ('+LINKS.length+')';
 })();
 
 
