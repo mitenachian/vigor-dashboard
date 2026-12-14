@@ -735,7 +735,7 @@ button, a, select, summary, label.t {
 <div class="card" id="calfull" style="margin:8px 0"><small>點選日期查看詳細內容</small></div>
 </section>
 <section id="promotab"><h2>🛍️ 12/1–12/31 檔期方案（✦維格聖誕市集✦） <small id="pcnt"></small></h2><p class="meta">依分類篩選，價格與內容照試算表整理。</p><div class="chips" id="chips"></div><div id="plist"></div></section>
-<section id="mtgtab"><h2>📝 最近一次行銷會議（115/12/2 週三，記錄：幼） <small id="mcnt"></small></h2><p class="meta">依會議記錄整理的待辦。</p><div id="mlist"></div><div class="card" id="mtgStatic" style="margin:8px 0"><b>📊 客服數據</b><br><small>2026/11 預約 711、到店 467（新+舊）<br>同期比：預約 +153 人（+27%），到店 +104 人（+29%）<br>未綁定討論：次數或內容；客服測試問看看原美學用 BA 照</small></div></section>
+<section id="mtgtab"><h2>📝 行銷會議記錄 <small id="mcnt"></small></h2></section>
 
 <section id="links">
 <h2>🔗 維格行銷工作連結 <small id="linkCnt"></small></h2>
@@ -1024,20 +1024,7 @@ camps.forEach(([m,type,title,desc,ms])=>{
 
 // month calendar：改由 app-calendar.js 讀 Google 試算表 push_calendar（內建的 12 月資料已移除，資料全在試算表）
 
-// meeting notes 115/12/2
-(function(){const G=[['SPA＋維蘊',['維蘊廣告設定好投放區域，避免其他區出現','維蘊開幕已拍多支影片，沉浸式廣告下一些','去維蘊體驗的員工自拍一小段畫面，回傳行銷運用','SPA 廣告上架中；填寫 2027 三大活動規劃','蘭蔻：醫美 QRcode 流程完成後複製到 SPA，SPA 要做一樣的卡片','★ 推播發文都要排除標籤：116蘭蔻、116蘭蔻SPA']],
-['醫美',['12 月排程因應年終變美、聚會準備等議題','LINE@ 廣告佈局同步，LINE 開會頻率要增加','官網改版：設計協助調整（熙＋A里）；維格等頁面給小櫻處理（櫻）','Pmax 和 DMG 取消，預算移到 AEO（等卡飛）','崇德開幕新聞先上，發 FB 圖文（魚）','提醒廠商多放空拍機畫面（曾）']],
-['春酒',['邀請卡與表單完成，12/2 下午報告（魚）','各店表演關鍵字主題，12/5 阿雅統一說明','春酒行政統一穿睡袍，淘寶找尋中（熙）']],
-['美妝',['2027 網紅體驗計劃：訊聯預算剩 148,590，網紅安排與口碑行銷並行','育髮：JO 以生髮梳為主，YO 以吃的保養品為主，知識文要打起來']],
-['設計',['北區三折頁更新（熙）','各店更換院內文宣（廁所／電梯），玻尿酸唇、水光兩張新 DM（A里）','2027 年度視覺提案：超現實美學、小型策展、藝術家合作、邀約廠商（A里）','2027 Elite 為推廣重點，另戰痘雷射、育髮；各月 PM 留意','年終慶視覺及背板']],
-['崇德',['玖玖再找附近大樓住戶配合（目前 3 間洽談中，300–500m）','2027 開發男性市場、育髮、異業結盟聯合講座，可先擬定規劃','CRM 渠道設定提醒','外招廣告：裝鐵架中，拍照給阿雅','環境介紹影片：外觀、停車場尚不適合拍，盡快執行','翰仕 12/3 上招牌；台北茶會 4/18（日）晶華、其他區 4/24（六）']],
-['其他',['紅包袋、刺繡貼紙要集運；紅包袋 5000 各區分配（給醫師 3 包）','merz 相關行銷：確認換賈']]];
- const st=store.get('mtg115122'),L=$('#mlist');let ids=[];
- //const upd=()=>{$('#mcnt').textContent=ids.filter(i=>st[i]).length+' / '+ids.length};
-   const upd=()=>{$('#mcnt').textContent=''};
- G.forEach(([h,items],gi)=>{const c=document.createElement('div');c.className='card';const t=document.createElement('b');t.textContent=h;c.appendChild(t);
-  //items.forEach((x,i)=>{const id=gi+'-'+i;ids.push(id);c.appendChild(mk(id,x,st,'mtg115122',upd))});L.appendChild(c)});upd()})();
-  items.forEach(x=>{const r=document.createElement('div');r.style.cssText='padding:3px 0 3px 14px;text-indent:-14px';r.textContent='・'+x;c.appendChild(r)});L.appendChild(c)});upd()})();
+// 行銷會議內容：改由 app-meeting.js 讀 Google 文件（內建的 115/12/2 內容已移除）
 
 // December promo list
 (function(){
