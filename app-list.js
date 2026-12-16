@@ -176,28 +176,35 @@
   function thumbs(row, item) {
     if (!window.VigorImg || row.querySelector('.vg-thumbs')) return;
     const box = row.querySelector('.des-more') || row;               // 縮圖放在「詳細」裡（收合時不顯示、也不載入）
-    const urls = window.VigorImg.parse(item.imageUrl);
-    if (!urls.length) return;
-    const strip = document.createElement('div'); strip.className = 'vg-thumbs';
-    urls.slice(0, 8).forEach(function (u, i) {
-      const img = document.createElement('img');
-      img.loading = 'lazy'; img.decoding = 'async'; img.alt = '設計圖縮圖 ' + (i + 1);
-      img.referrerPolicy = 'no-referrer';
-      img.src = window.VigorImg.src(u).replace('sz=w1600', 'sz=w240');
-      img.onclick = function () { window.VigorImg.open(urls, i); };
-      img.onerror = function () {                                 // 縮圖載不出來：換成文字按鈕（點了開燈箱，有說明與新分頁開啟）
-        const b = document.createElement('button'); b.type = 'button'; b.className = 'btn-s';
-        b.textContent = '🖼️ 圖片 ' + (i + 1); b.onclick = function () { window.VigorImg.open(urls, i); };
-        img.replaceWith(b);
-      };
-      strip.appendChild(img);
-    });
-    if (urls.length > 8) { const m = document.createElement('small'); m.textContent = '… 共 ' + urls.length + ' 張'; strip.appendChild(m); }
+    const sets = [
+      { urls: window.VigorImg.parse(item.imageUrl), label: '參考圖片', btn: '🖼️ 圖片 ', alt: '設計圖縮圖 ' },
+      { urls: window.VigorImg.parse(item.finalImage), label: '✅ 完成圖', btn: '✅ 完成圖 ', alt: '完成圖縮圖 ' }
+    ].filter(function (s) { return s.urls.length; });
+    if (!sets.length) return;
     // 縮圖取代原本的「查看圖片」按鈕列
     Array.prototype.slice.call(box.children).forEach(function (ch) {
       if (ch.querySelector && ch.querySelector('button.btn-s') && !ch.classList.contains('des-top') && !ch.classList.contains('des-detail')) ch.remove();
     });
-    box.appendChild(strip);
+    sets.forEach(function (set) {
+      const urls = set.urls;
+      if (sets.length > 1 || set.label !== '參考圖片') { const lab = document.createElement('div'); lab.className = 'vg-lab'; lab.textContent = set.label; box.appendChild(lab); }
+      const strip = document.createElement('div'); strip.className = 'vg-thumbs';
+      urls.slice(0, 8).forEach(function (u, i) {
+        const img = document.createElement('img');
+        img.loading = 'lazy'; img.decoding = 'async'; img.alt = set.alt + (i + 1);
+        img.referrerPolicy = 'no-referrer';
+        img.src = window.VigorImg.src(u).replace('sz=w1600', 'sz=w240');
+        img.onclick = function () { window.VigorImg.open(urls, i); };
+        img.onerror = function () {                                 // 縮圖載不出來：換成文字按鈕（點了開燈箱，有說明與新分頁開啟）
+          const b = document.createElement('button'); b.type = 'button'; b.className = 'btn-s';
+          b.textContent = set.btn + (i + 1); b.onclick = function () { window.VigorImg.open(urls, i); };
+          img.replaceWith(b);
+        };
+        strip.appendChild(img);
+      });
+      if (urls.length > 8) { const m = document.createElement('small'); m.textContent = '… 共 ' + urls.length + ' 張'; strip.appendChild(m); }
+      box.appendChild(strip);
+    });
   }
   function postDes() {
     const listEl = $('desList');
