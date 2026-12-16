@@ -734,7 +734,7 @@ button, a, select, summary, label.t {
 <div class="calw"><div class="cal" id="calgrid"></div></div>
 <div class="card" id="calfull" style="margin:8px 0"><small>點選日期查看詳細內容</small></div>
 </section>
-<section id="promotab"><h2>🛍️ 12/1–12/31 檔期方案（✦維格聖誕市集✦） <small id="pcnt"></small></h2><p class="meta">依分類篩選，價格與內容照試算表整理。</p><div class="chips" id="chips"></div><div id="plist"></div></section>
+<section id="promotab"><h2>🛍️ 檔期方案 <small id="pcnt"></small></h2><div class="chips" id="chips"></div><div id="plist"></div></section>
 <section id="mtgtab"><h2>📝 行銷會議記錄 <small id="mcnt"></small></h2></section>
 
 <section id="links">
@@ -1026,18 +1026,7 @@ camps.forEach(([m,type,title,desc,ms])=>{
 
 // 行銷會議內容：改由 app-meeting.js 讀 Google 文件（內建的 115/12/2 內容已移除）
 
-// December promo list
-(function(){
- const P=[['導客限購','比基尼全除 一堂',2588],['導客限購','G緊雷射 一堂（3合一）',8888],['導客限購','玻尿酸嘟嘟唇 1cc（限嘴唇部位，限水微晶 Blink 劑型）',6999],['導客限購','戰痘雷射 300 發',38888],['導客限購','X 生髮梳 1+1 堂',11888],['導客限購','韓肉 12U',1288],['導客限購','海菲秀臉部 一堂',2888],['導客限購','水光槍 HA（水微晶／Rich／Soft）1 堂',9999],
-['雷射','淨膚雙機 10 堂＋小 Seyo 臉部 10 堂（一起耗）',39800],['雷射','戰痘雷射 300 發 3 堂＋Exostar 3 瓶',120000],
-['針劑','PRE（12 瓶）＋（無限 I／精靈／矽谷 1 代）3 堂（1 顆）',162888],['針劑','PRE（12 瓶）＋矽谷 X 3 堂',168888],['針劑','PRE（12 瓶）＋原價療程產品 20000（另下 K07）',120000],['針劑','PLT（10 瓶）＋野馬波 6 堂＋原價療程產品 10000（另下 K06）',145888],['針劑','PLT（20 瓶）＋野馬波 12 堂＋原價療程產品 10000（另下 K06）',220000],
-['美療','海菲秀 5 堂＋小 Seyo 臉部 5 堂＋原價療程產品 5000（另下 K03）',29800],['美療','杏仁酸（不清）5 堂＋小 Seyo 臉部 5 堂＋原價療程產品 5000（另下 K02）',22000],
-['私密','閨蜜電波（內外一起耗）＋G緊 1 堂',56888]];
- $('#pcnt').textContent=P.length+' 項';
- const cats=['全部',...new Set(P.map(p=>p[0]))];let cur='全部';
- function draw(){const c=$('#chips');c.innerHTML='';cats.forEach(k=>{const b=document.createElement('button');b.type='button';b.className='chip'+(k==cur?' on':'');b.textContent=k==='全部'?'全部 '+P.length:k+' '+P.filter(p=>p[0]==k).length;b.onclick=()=>{cur=k;draw()};c.appendChild(b)});
-  const l=$('#plist');l.innerHTML='';P.filter(p=>cur=='全部'||p[0]==cur).forEach(p=>{const r=document.createElement('div');r.className='pr';const a=document.createElement('div');a.textContent=p[1];const s=document.createElement('small');s.textContent=p[0];s.style.color='var(--mute)';a.appendChild(s);const pp=document.createElement('div');pp.className='pp';pp.textContent='$'+p[2].toLocaleString('en-US');r.appendChild(a);r.appendChild(pp);l.appendChild(r)})}
- draw()})();
+// 檔期方案：改由 app-promo.js 讀 Google 試算表 promo_items（內建的 12 月清單已移除）
 
 // current campaign banner
 (function(){const y=now.getFullYear(),m=now.getMonth()+1;let cur=null,nxt=null;
@@ -2069,5 +2058,6 @@ $('#desStatusFilter').onchange = e => { activeDesStatus = e.target.value; render
 <script src="app-todo-confirm.js"></script>
 <script src="app-designer-alert.js"></script>
 <script src="app-calendar.js"></script>
+<script src="app-promo.js"></script>
 </body>
 </html>
