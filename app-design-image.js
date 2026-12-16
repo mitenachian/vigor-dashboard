@@ -195,6 +195,8 @@
       '.des-unassigned{display:inline-block;background:#FFF3D6;color:#8a5a00;border-radius:6px;padding:0 8px;font-weight:700}' +
       '.des-item.col .des-more{display:none}' +                                                /* 收合：不顯示參考風格、圖片文案、圖片 */
       '.des-more{margin-top:2px}' +
+      '.des-tag.fin{background:#E6F4EA;color:#1e6b34}' +
+      '.vg-lab{margin-top:8px;font-size:13px;font-weight:600;color:var(--ink)}' +
       '.des-accept{background:var(--acc,#800020);color:#fff;border-color:var(--acc,#800020);font-weight:700}.des-accept:hover{filter:brightness(1.15);background:var(--acc,#800020);color:#fff}' +
       '@media (max-width:640px){.des-form textarea,.des-edit-grid textarea{font-size:16px}.des-meta3{grid-template-columns:repeat(2,minmax(0,1fr))}.des-right .des-toggle,.des-right .des-accept{grid-column:1/-1}}';
     document.head.appendChild(st);
@@ -223,6 +225,10 @@
     // 圖片網址：緊接在圖片文案下面
     const img = mkArea('newDesImage', '圖片網址（可貼雲端硬碟分享連結；多張請一行放一個網址，或用空格分隔）', 3, 2000);
     copy.insertAdjacentElement('afterend', img);
+
+    // 完成圖：設計完成後貼上的成品圖網址（格式同圖片網址）
+    const fin = mkArea('newDesFinal', '完成圖網址（設計完成後貼上；多張請一行放一個網址，或用空格分隔）', 3, 2000);
+    img.insertAdjacentElement('afterend', fin);
   }
 
   window.handleAddDesign = function () {
@@ -242,7 +248,8 @@
       designer: val('newDesDesigner'),
       launchTime: val('newDesLaunch'),
       status: val('newDesStatus') || '待接案',
-      imageUrl: val('newDesImage')
+      imageUrl: val('newDesImage'),
+      finalImage: val('newDesFinal')
     };
 
     DES_TASKS.push(newTask);
@@ -251,7 +258,7 @@
     pushDesignAdd(newTask);
 
     topicEl.value = '';
-    ['newDesCopy', 'newDesSize', 'newDesStyle', 'newDesLaunch', 'newDesImage'].forEach(function (id) {
+    ['newDesCopy', 'newDesSize', 'newDesStyle', 'newDesLaunch', 'newDesImage', 'newDesFinal'].forEach(function (id) {
       document.getElementById(id).value = '';
     });
     topicEl.focus();
@@ -264,7 +271,7 @@
       if (e.key === 'Enter' && !e.isComposing) window.handleAddDesign();
     };
     // 多行欄位：Enter 是換行；要送出請按 Ctrl+Enter（Mac 為 ⌘+Enter）
-    ['newDesCopy', 'newDesImage'].forEach(function (id) {
+    ['newDesCopy', 'newDesImage', 'newDesFinal'].forEach(function (id) {
       document.getElementById(id).onkeydown = function (e) {
         if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.isComposing) {
           e.preventDefault();
@@ -403,6 +410,8 @@
         const inLaunch = mkIn(item.launchTime, '上線時間');
         const inImage = mkArea(null, '圖片網址（多張一行一個，或用空格分隔）', 3, 2000);
         inImage.value = item.imageUrl || '';
+        const inFinal = mkArea(null, '完成圖網址（多張一行一個，或用空格分隔）', 3, 2000);
+        inFinal.value = item.finalImage || '';
 
         const actRow = document.createElement('div');
         actRow.style.cssText = 'display:flex;gap:6px;align-items:center';
@@ -422,6 +431,7 @@
           item.designer = (inDesigner.value || '').trim();
           item.launchTime = (inLaunch.value || '').trim();
           item.imageUrl = (inImage.value || '').trim();
+          item.finalImage = (inFinal.value || '').trim();
           editingDesId = null;
           store.set(CACHE_DES_KEY, { tasks: DES_TASKS, savedAt: Date.now() });
           renderDesignTasks();
@@ -433,7 +443,7 @@
         cancelBtn.onclick = function () { editingDesId = null; renderDesignTasks(); };
 
         actRow.append(saveBtn, cancelBtn);
-        grid.append(selCat, inTopic, selSt, inCopy, inImage, inSize, inStyle, inAssigner, inDesigner, inLaunch, actRow);
+        grid.append(selCat, inTopic, selSt, inCopy, inImage, inFinal, inSize, inStyle, inAssigner, inDesigner, inLaunch, actRow);
         card.appendChild(grid);
         listEl.appendChild(card);
         setTimeout(function () { inTopic.focus(); }, 0);
@@ -465,6 +475,9 @@
       stTag.className = 'st-badge st-' + stVal;
       stTag.textContent = stVal;
       badges.append(catTag, stTag);
+      if (parseUrls(item.finalImage).length) {                  // 收合時也看得到「已經有完成圖」
+        const fTag = document.createElement('span'); fTag.className = 'des-tag fin'; fTag.textContent = '🖼️ 有完成圖'; badges.appendChild(fTag);
+      }
       if (item.launchTime) {
         const tTag = document.createElement('span');
         tTag.className = 'due-pill';
@@ -559,20 +572,22 @@
       }
       if (detail.childNodes.length) more.appendChild(detail);
 
-      // 圖片按鈕列
-      const urls = parseUrls(item.imageUrl);
-      if (urls.length) {
+      // 圖片按鈕列：參考圖片、完成圖各一排
+      const btnRow = function (list, one, many) {
+        if (!list.length) return;
         const row = document.createElement('div');
         row.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;margin-top:8px';
-        urls.forEach(function (u, i) {
+        list.forEach(function (u, i) {
           const b = document.createElement('button');
           b.type = 'button'; b.className = 'btn-s';
-          b.textContent = urls.length > 1 ? '🖼️ 圖片 ' + (i + 1) : '🖼️ 查看圖片';
-          b.onclick = function () { openLightbox(urls, i); };
+          b.textContent = list.length > 1 ? many + (i + 1) : one;
+          b.onclick = function () { openLightbox(list, i); };
           row.appendChild(b);
         });
         more.appendChild(row);
-      }
+      };
+      btnRow(parseUrls(item.imageUrl), '🖼️ 查看圖片', '🖼️ 圖片 ');
+      btnRow(parseUrls(item.finalImage), '✅ 查看完成圖', '✅ 完成圖 ');
 
       if (more.childNodes.length) {
         card.appendChild(more);
