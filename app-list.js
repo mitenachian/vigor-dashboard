@@ -30,11 +30,12 @@
   const S = {};
   ['todo', 'des'].forEach(function (k) {
     const p = loadPref(k);
-    S[k] = { q: '', mine: p.mine || '', mode: p.mode || 'open', nA: PAGE[k], nD: PAGE[k], doneOpen: false, bar: null };
+    S[k] = { q: '', mine: p.mine || '', mode: p.mode || 'open', sort: p.sort || 'urgent', nA: PAGE[k], nD: PAGE[k], doneOpen: false, bar: null };
   });
   function savePref(kind) {
-    try { localStorage.setItem(LS[kind], JSON.stringify({ mine: S[kind].mine, mode: S[kind].mode })); } catch (e) {}
+    try { localStorage.setItem(LS[kind], JSON.stringify({ mine: S[kind].mine, mode: S[kind].mode, sort: S[kind].sort })); } catch (e) {}
   }
+  if (window.VigorDes && S.des.sort) window.VigorDes.mode = S.des.sort;        // 設計任務的排序偏好
   // 沒選過：有登入身分 → 預設「我的」；否則「全部」
   const mineOn = function (kind) { return hasMe() && (S[kind].mine ? S[kind].mine === 'mine' : true); };
 
@@ -75,6 +76,13 @@
     opt(mine, 'mine', '👤 只看我的'); opt(mine, 'all', '👥 全部');
     mine.onchange = function () { st.mine = mine.value; savePref(kind); reset(kind); rerender(kind); };
     bar.append(q, mine);
+    if (kind === 'des') {                                        // 排序：緊急程度（預設）／上線日／最新新增
+      const so = document.createElement('select'); so.setAttribute('aria-label', '排序'); so.id = 'desSortSel';
+      opt(so, 'urgent', '↕ 排序：緊急程度'); opt(so, 'launch', '↕ 排序：上線日（近→遠）'); opt(so, 'new', '↕ 排序：最新新增');
+      so.value = st.sort;
+      so.onchange = function () { st.sort = so.value; if (window.VigorDes) window.VigorDes.mode = st.sort; savePref(kind); reset(kind); rerender(kind); };
+      bar.appendChild(so);
+    }
     let mode = null;
     if (kind === 'todo') {
       mode = document.createElement('select'); mode.setAttribute('aria-label', '顯示範圍');
@@ -167,6 +175,7 @@
   // ───────── 設計任務 ─────────
   function thumbs(row, item) {
     if (!window.VigorImg || row.querySelector('.vg-thumbs')) return;
+    const box = row.querySelector('.des-more') || row;               // 縮圖放在「詳細」裡（收合時不顯示、也不載入）
     const urls = window.VigorImg.parse(item.imageUrl);
     if (!urls.length) return;
     const strip = document.createElement('div'); strip.className = 'vg-thumbs';
@@ -185,10 +194,10 @@
     });
     if (urls.length > 8) { const m = document.createElement('small'); m.textContent = '… 共 ' + urls.length + ' 張'; strip.appendChild(m); }
     // 縮圖取代原本的「查看圖片」按鈕列
-    Array.prototype.slice.call(row.children).forEach(function (ch) {
+    Array.prototype.slice.call(box.children).forEach(function (ch) {
       if (ch.querySelector && ch.querySelector('button.btn-s') && !ch.classList.contains('des-top') && !ch.classList.contains('des-detail')) ch.remove();
     });
-    row.appendChild(strip);
+    box.appendChild(strip);
   }
   function postDes() {
     const listEl = $('desList');
@@ -196,11 +205,17 @@
     const aCat = typeof activeDesCat !== 'undefined' ? activeDesCat : '全部';
     const aDes = typeof activeDesDesigner !== 'undefined' ? activeDesDesigner : '全部';
     const aSt = typeof activeDesStatus !== 'undefined' ? activeDesStatus : '全部';
-    const items = DES_TASKS.filter(function (x) {
+    let items = DES_TASKS.filter(function (x) {
       return (aCat === '全部' || (x.category || '活動檔期') === aCat) &&
              (aDes === '全部' || (x.designer || '').trim() === aDes) &&
              (aSt === '全部' || (x.status || '待接案') === aSt);
     });
+    const od = window.VigorDes && window.VigorDes.order;                 // 畫面用的排序（依緊急程度等）：這裡用同一個順序對應每張卡片
+    if (od && od.length === items.length) {
+      const byId = {}; items.forEach(function (x) { byId[x.id] = x; });
+      const re = od.map(function (id) { return byId[id]; });
+      if (re.every(Boolean)) items = re;
+    }
     const rows = Array.prototype.filter.call(listEl.children, function (el) { return el.classList.contains('des-item'); });
     if (!DES_TASKS.length) return;
     if (rows.length !== items.length) return;
