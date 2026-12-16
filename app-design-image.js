@@ -187,7 +187,16 @@
       '.des-detail .des-copy a:hover{opacity:.75}' +
       '.des-cd{display:inline-block;font-size:13px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--accbg,#EFE8F6);color:var(--acc,#800020)}' +
       '.des-cd.soon{background:#FFF3D6;color:#8a5a00}.des-cd.over{background:#FDE4E4;color:#b3261e}.des-cd.ok{background:#E6F4EA;color:#1e6b34}' +
-      '@media (max-width:640px){.des-form textarea,.des-edit-grid textarea{font-size:16px}}';
+      '.des-item{border-left:5px solid var(--lav,#B9A6D0)}' +                                /* 左側色條：逾期紅、快到期橘、已完成灰 */
+      '.des-item.u-over{border-left-color:#d93025}.des-item.u-soon{border-left-color:#f29900}.des-item.u-done{border-left-color:#b8bcc2}' +
+      '.des-meta3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 14px;margin-top:8px;font-size:13px}' +   /* 指派者／設計師／尺寸：固定三欄對齊 */
+      '.des-cell{display:flex;gap:6px;min-width:0;align-items:baseline}.des-cell .k{color:var(--mute);white-space:nowrap}' +
+      '.des-cell .v{color:var(--ink);overflow-wrap:anywhere;min-width:0}.des-cell .v.none{color:var(--mute)}' +
+      '.des-unassigned{display:inline-block;background:#FFF3D6;color:#8a5a00;border-radius:6px;padding:0 8px;font-weight:700}' +
+      '.des-item.col .des-more{display:none}' +                                                /* 收合：不顯示參考風格、圖片文案、圖片 */
+      '.des-more{margin-top:2px}' +
+      '.des-accept{background:var(--acc,#800020);color:#fff;border-color:var(--acc,#800020);font-weight:700}.des-accept:hover{filter:brightness(1.15);background:var(--acc,#800020);color:#fff}' +
+      '@media (max-width:640px){.des-form textarea,.des-edit-grid textarea{font-size:16px}.des-meta3{grid-template-columns:repeat(2,minmax(0,1fr))}.des-right .des-toggle,.des-right .des-accept{grid-column:1/-1}}';
     document.head.appendChild(st);
   }
 
@@ -265,6 +274,71 @@
     });
   }
 
+
+  // ───────── 排序：緊急程度／上線日／最新新增 ─────────
+  const VD = window.VigorDes = { mode: 'urgent', order: null, sort: null };
+  function urgency(item) {                                     // 0 已逾期 → 1 未到期 → 2 沒有上線時間 → 3 已完成
+    if (item.status === '已完成') return { rank: 3, ts: 0 };
+    const info = parseLaunch(item.launchTime);
+    if (!info) return { rank: 2, ts: 0 };
+    return { rank: countdown(info).c === 'over' ? 0 : 1, ts: info.ts };
+  }
+  VD.sort = function (items) {
+    const list = items.map(function (it, i) { return { it: it, i: i, u: urgency(it), p: parseLaunch(it.launchTime) }; });
+    list.sort(function (a, b) {
+      if (VD.mode === 'new') return b.i - a.i;                                        // 最新新增：新→舊（新增的排在陣列後面）
+      if (VD.mode === 'launch') {                                                    // 上線日：近→遠，沒有日期的最後
+        const x = a.p ? a.p.ts : Infinity, y = b.p ? b.p.ts : Infinity;
+        return x === y ? a.i - b.i : x < y ? -1 : 1;
+      }
+      return (a.u.rank - b.u.rank) || (a.u.ts - b.u.ts) || (a.i - b.i);             // 緊急程度（預設）
+    });
+    return list.map(function (x) { return x.it; });
+  };
+
+  // ───────── 「🙋 我來接案」確認視窗 ─────────
+  const myName = function () { const s = (typeof Api !== 'undefined' && Api.session) ? Api.session() : null; return (s && s.name) || ''; };
+  const canAccept = function (item, stVal) {
+    return stVal === '待接案' && !(item.designer || '').trim() && !!myName() && !!(window.VigorMe && VigorMe.isRole('Designer'));
+  };
+  let accBox = null;
+  function closeAcc() { if (accBox) { accBox.remove(); accBox = null; } document.body.style.overflow = ''; }
+  function askAccept(item) {
+    if (accBox) return;
+    const el = function (tag, cls, txt) { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+    const bg = el('div', 'modal-bg open'); bg.id = 'desAcceptConfirm';
+    bg.setAttribute('role', 'alertdialog'); bg.setAttribute('aria-modal', 'true'); bg.setAttribute('aria-label', '確認接案');
+    const m = el('div', 'modal'); m.style.cssText = 'max-width:440px;width:min(94vw,440px)';
+    const h = el('b', '', '🙋 確認接下這個設計任務？'); h.style.fontSize = '17px';
+    const grid = el('div'); grid.style.cssText = 'display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin:12px 0;font-size:14px;overflow-wrap:anywhere';
+    [['主題', item.topic || '(未填項目主題)'], ['分類', item.category || '活動檔期'], ['上線時間', item.launchTime || '（未填）'], ['接案後', '設計師：' + myName() + '，狀態改為「製作中」']].forEach(function (r) {
+      const k = el('span', '', r[0]); k.style.cssText = 'color:var(--mute,#666);white-space:nowrap';
+      const v = el('span', '', r[1]); v.style.cssText = 'font-weight:' + (r[0] === '主題' ? '600' : '400');
+      grid.append(k, v);
+    });
+    const msg = el('div', '', ''); msg.style.cssText = 'color:#b3261e;font-size:14px;margin-bottom:8px;display:none';
+    const ft = el('div'); ft.style.cssText = 'display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap';
+    const cancel = el('button', 'btn-c', '取消'); cancel.type = 'button'; cancel.onclick = closeAcc;
+    const ok = el('button', 'btn-p', '確認接案'); ok.type = 'button'; ok.id = 'desAcceptOk';
+    ok.onclick = function () {
+      const cur = DES_TASKS.find(function (x) { return x.id === item.id; });
+      if (!cur) { closeAcc(); renderDesignTasks(); return; }
+      if ((cur.designer || '').trim() || (cur.status || '待接案') !== '待接案') {        // 確認的這段時間，別人已經接走了
+        msg.textContent = '這個任務剛剛已經被接走了（設計師：' + ((cur.designer || '').trim() || '—') + '）。'; msg.style.display = '';
+        ok.style.display = 'none'; cancel.textContent = '關閉'; renderDesignTasks(); return;
+      }
+      cur.designer = myName(); cur.status = '製作中';
+      store.set(CACHE_DES_KEY, { tasks: DES_TASKS, savedAt: Date.now() });
+      closeAcc(); renderDesignTasks(); pushDesignEdit(cur);
+    };
+    ft.append(cancel, ok); m.append(h, grid, msg, ft); bg.appendChild(m);
+    bg.addEventListener('mousedown', function (e) { if (e.target === bg) closeAcc(); });
+    bg.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.preventDefault(); closeAcc(); } });
+    document.body.appendChild(bg); document.body.style.overflow = 'hidden';
+    accBox = bg; try { ok.focus(); } catch (e) {}
+  }
+  const OPEN = new Set();                                      // 目前展開的卡片（重畫後維持）
+
   // ───────── 任務清單：卡片多一排圖片按鈕、修改模式多一格 ─────────
   window.renderDesignTasks = function () {
     renderDesignStats();
@@ -274,12 +348,13 @@
     const cntEl = document.getElementById('desCnt');
     if (!listEl || !cntEl) return;
 
-    const filtered = DES_TASKS.filter(function (item) {
+    const filtered = VD.sort(DES_TASKS.filter(function (item) {
       const okCat = (activeDesCat === '全部') || ((item.category || '活動檔期') === activeDesCat);
       const okDes = (activeDesDesigner === '全部') || ((item.designer || '').trim() === activeDesDesigner);
       const okSt = (activeDesStatus === '全部') || ((item.status || '待接案') === activeDesStatus);
       return okCat && okDes && okSt;
-    });
+    }));
+    VD.order = filtered.map(function (x) { return x.id; });     // 讓 app-list.js 整理畫面時用同一個順序
 
     const doneTotal = DES_TASKS.filter(function (x) { return x.status === '已完成'; }).length;
     cntEl.textContent = '顯示 ' + filtered.length + ' 筆｜總完成 ' + doneTotal + ' / ' + DES_TASKS.length;
@@ -366,6 +441,13 @@
       }
 
       // ── 一般顯示 ──
+      const stVal = DES_STATUSES.includes(item.status) ? item.status : '待接案';
+      const info = item.launchTime ? parseLaunch(item.launchTime) : null;
+      const cdr = info && stVal !== '已完成' ? countdown(info) : null;
+      if (stVal === '已完成') card.classList.add('u-done');
+      else if (cdr && cdr.c === 'over') card.classList.add('u-over');
+      else if (cdr && cdr.c === 'soon') card.classList.add('u-soon');
+
       const top = document.createElement('div');
       top.className = 'des-top';
 
@@ -380,7 +462,6 @@
       catTag.className = 'des-tag';
       catTag.textContent = item.category || '活動檔期';
       const stTag = document.createElement('span');
-      const stVal = DES_STATUSES.includes(item.status) ? item.status : '待接案';
       stTag.className = 'st-badge st-' + stVal;
       stTag.textContent = stVal;
       badges.append(catTag, stTag);
@@ -392,21 +473,25 @@
         if (stVal === '已完成') {
           const cd = document.createElement('span'); cd.className = 'des-cd ok'; cd.textContent = '✅ 已完成';
           badges.appendChild(cd);
-        } else {
-          const info = parseLaunch(item.launchTime);
-          if (info) {
-            const r = countdown(info), cd = document.createElement('span');
-            cd.className = 'des-cd' + (r.c ? ' ' + r.c : ''); cd.textContent = r.t;
-            cd.dataset.ts = String(info.ts); cd.dataset.timed = info.timed ? '1' : '0';
-            cd.title = '依「上線時間」計算的倒數';
-            badges.appendChild(cd);
-          }
+        } else if (info) {
+          const cd = document.createElement('span');
+          cd.className = 'des-cd' + (cdr.c ? ' ' + cdr.c : ''); cd.textContent = cdr.t;
+          cd.dataset.ts = String(info.ts); cd.dataset.timed = info.timed ? '1' : '0';
+          cd.title = '依「上線時間」計算的倒數';
+          badges.appendChild(cd);
         }
       }
       left.append(title, badges);
 
       const right = document.createElement('div');
       right.className = 'des-right';
+
+      if (canAccept(item, stVal)) {                              // 設計師：待接案且還沒指定設計師 → 一鍵接案（會先確認）
+        const acc = document.createElement('button');
+        acc.type = 'button'; acc.className = 'btn-s des-accept'; acc.textContent = '🙋 我來接案';
+        acc.onclick = function () { askAccept(item); };
+        right.appendChild(acc);
+      }
 
       const quickSt = document.createElement('select');
       DES_STATUSES.forEach(function (s) {
@@ -439,14 +524,28 @@
 
       right.append(quickSt, edBtn, rmBtn);
       top.append(left, right);
+      card.appendChild(top);
 
+      // 指派者／設計師／尺寸：固定三欄，每張卡片都對齊；設計師沒填顯示「未指派」
+      const meta3 = document.createElement('div'); meta3.className = 'des-meta3';
+      const cell = function (label, text, node) {
+        const c = document.createElement('div'); c.className = 'des-cell';
+        const k = document.createElement('span'); k.className = 'k'; k.textContent = label + '：';
+        const v = document.createElement('span'); v.className = 'v';
+        if (node) v.appendChild(node); else if (text) v.textContent = text; else { v.textContent = '—'; v.classList.add('none'); }
+        c.append(k, v); meta3.appendChild(c);
+      };
+      cell('指派者', (item.assigner || '').trim());
+      let desNode = null;
+      if (!(item.designer || '').trim() && stVal !== '已完成') { desNode = document.createElement('span'); desNode.className = 'des-unassigned'; desNode.textContent = '未指派'; }
+      cell('設計師', (item.designer || '').trim(), desNode);
+      cell('尺寸', (item.size || '').trim());
+      card.appendChild(meta3);
+
+      // 其餘細節放進 .des-more：參考風格、圖片文案、圖片。預設收合，按「詳細」才展開
+      const more = document.createElement('div'); more.className = 'des-more';
       const detail = document.createElement('div');
       detail.className = 'des-detail';
-      const meta = [];
-      if (item.assigner) meta.push('指派者：' + item.assigner);
-      if (item.designer) meta.push('設計師：' + item.designer);
-      if (item.size) meta.push('尺寸：' + item.size);
-      if (meta.length) { const l = document.createElement('div'); l.className = 'des-meta'; l.textContent = meta.join('　｜　'); detail.appendChild(l); }
       if (item.style) {                                         // 參考風格：放在圖片文案之前
         const l = document.createElement('div'); l.className = 'des-block des-meta';
         const lab = document.createElement('span'); lab.className = 'des-lab'; lab.textContent = '參考風格：';
@@ -458,9 +557,7 @@
         const body = document.createElement('div'); body.className = 'des-copy'; linkify(body, item.copy);
         blk.append(lab, body); detail.appendChild(blk);
       }
-      if (!detail.childNodes.length) detail.textContent = '尚無補充規格或文案';
-
-      card.append(top, detail);
+      if (detail.childNodes.length) more.appendChild(detail);
 
       // 圖片按鈕列
       const urls = parseUrls(item.imageUrl);
@@ -474,7 +571,24 @@
           b.onclick = function () { openLightbox(urls, i); };
           row.appendChild(b);
         });
-        card.appendChild(row);
+        more.appendChild(row);
+      }
+
+      if (more.childNodes.length) {
+        card.appendChild(more);
+        const open = OPEN.has(item.id);
+        card.classList.toggle('col', !open);
+        const tg = document.createElement('button');
+        tg.type = 'button'; tg.className = 'btn-s des-toggle';
+        const label = function (o) { tg.textContent = o ? '▴ 收合' : '▾ 詳細'; tg.setAttribute('aria-expanded', String(o)); };
+        label(open);
+        tg.onclick = function () {
+          const o = card.classList.contains('col');                 // 目前收合 → 要展開
+          card.classList.toggle('col', !o);
+          if (o) OPEN.add(item.id); else OPEN.delete(item.id);
+          label(o);
+        };
+        right.insertBefore(tg, right.firstChild);
       }
 
       listEl.appendChild(card);
