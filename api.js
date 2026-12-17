@@ -271,6 +271,8 @@ const Api = {
  *   Todos.all()  Todos.get(id)  Todos.pending()
  * 離線或送出失敗時，修改會留在佇列，下次 sync 自動補送。
  */
+const LABEL_OF = function (r) { r = r || {}; return String(r.topic || r.task || r.title || r.name || r.campaign || r.text || r.id || '').slice(0, 60); };
+const META_KEYS = { updated_at: 1, updated_by: 1, deleted_at: 1 };
 function createTable(name, opts) {
   opts = opts || {};
   const LS = 'vigor_tbl_' + name, QS = 'vigor_q_' + name;
@@ -278,6 +280,7 @@ function createTable(name, opts) {
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 
   let items = new Map(load(LS, []).map(r => [r.id, r]));
+  const base = new Map();    // 伺服器上「最後確認的樣子」（只存記憶體）。畫面上的資料可能被程式直接改過，所以比對舊值要用這份
   let queue = load(QS, []);
   let since = '';            // 只存記憶體：每次開頁面先做一次全量，確保和試算表一致
   let flushing = false;
@@ -293,9 +296,26 @@ function createTable(name, opts) {
     try {
       while (queue.length) {
         const batch = queue.slice();
-        await Api.write(batch);
+        const j = await Api.write(batch);
         queue = queue.slice(batch.length);
+        batch.forEach(function (op, i) {                       // 寫入成功的，更新「伺服器最後確認的樣子」
+          const r = (((j && j.results) || [])[i]); if (!op.data || (r && r.conflict)) return;
+          if (op.action === 'upsert') base.set(op.data.id, Object.assign({}, base.get(op.data.id), op.data));
+        });
+        // 伺服器回報「這筆在你編輯的同時被別人改過」→ 你的修改不寫入，改用伺服器上的最新內容，並通知使用者
+        const res = (j && j.results) || [], hits = [];
+        batch.forEach(function (op, i) {
+          const r = res[i];
+          if (!r || !r.conflict || !op.data) return;
+          const id = op.data.id, mine = items.get(id) || {};
+          if (r.deleted || (r.current && r.current.deleted_at)) { items.delete(id); base.delete(id); } else if (r.current) { items.set(id, r.current); base.set(id, Object.assign({}, r.current)); }
+          hits.push({ id: id, deleted: !!r.deleted, fields: r.fields || [], by: r.by || '', at: r.at || '', label: LABEL_OF(r.current || mine) });
+        });
         persist();
+        if (hits.length) {
+          emit();
+          try { window.dispatchEvent(new CustomEvent('vigor-conflict', { detail: { table: name, list: hits } })); } catch (e) {}
+        }
       }
     } finally { flushing = false; }
   }
@@ -308,12 +328,13 @@ function createTable(name, opts) {
     if (!since) {                                   // 全量
       const next = new Map();
       j.data.forEach(r => next.set(r.id, r));
+      j.data.forEach(r => { if (!pending.has(r.id)) base.set(r.id, Object.assign({}, r)); });
       items.forEach((v, id) => { if (pending.has(id)) next.set(id, v); }); // 保留尚未送出的本機修改
       items = next;
     } else {                                        // 增量
       j.data.forEach(r => {
-        if (r.deleted_at) items.delete(r.id);
-        else if (!pending.has(r.id)) items.set(r.id, r);
+        if (r.deleted_at) { items.delete(r.id); base.delete(r.id); }
+        else if (!pending.has(r.id)) { items.set(r.id, r); base.set(r.id, Object.assign({}, r)); }
       });
     }
     since = new Date(Date.parse(j.serverTime) - 5000).toISOString(); // 保留 5 秒重疊，避免漏資料
@@ -324,8 +345,20 @@ function createTable(name, opts) {
   function upsert(rec) {
     rec = Object.assign({}, rec);
     rec.id = rec.id || newId();
+    const old = base.get(rec.id);                                  // 伺服器最後確認的樣子（不是畫面上的物件：畫面上的可能已被呼叫端直接改過）
     items.set(rec.id, Object.assign({}, items.get(rec.id), rec));
-    queue.push({ table: name, action: 'upsert', data: rec });
+    // 修改既有資料：只送「真的有改的欄位」和「改之前的舊值」，讓伺服器偵測是否有人同時改過；沒有任何欄位變動就不送
+    let data = rec, was;
+    if (old) {
+      data = { id: rec.id }; was = {};
+      const str = function (v) { return String(v == null ? '' : v); };
+      Object.keys(rec).forEach(function (k) {
+        if (k === 'id' || META_KEYS[k] || str(old[k]) === str(rec[k])) return;
+        data[k] = rec[k]; was[k] = old[k] === undefined ? '' : old[k];
+      });
+      if (Object.keys(was).length === 0) { persist(); emit(); return rec.id; }
+    }
+    queue.push(was ? { table: name, action: 'upsert', data: data, was: was } : { table: name, action: 'upsert', data: data });
     persist(); emit();
     flush().catch(() => {});
     return rec.id;
