@@ -170,9 +170,36 @@
     bar.insertBefore(sel, bar.querySelector('.lsinfo') || null);
   }
 
+  // ───────── 修改：改成彈出視窗 ─────────
+  // 原本的修改表單（欄位、儲存、取消）原封不動，只是從清單裡搬進視窗；圖卡與列表兩種版面都適用。
+  function cancelEdit() {
+    const m = $('desEditModal'); const c = m && m.querySelector('.des-edit-grid .btn-c');
+    if (c) c.click();
+  }
+  function editModal(listEl) {
+    const card = Array.prototype.filter.call(listEl.querySelectorAll('.des-item'), function (c) { return c.querySelector('.des-edit-grid'); })[0];
+    const old = $('desEditModal');
+    if (!card) { if (old) { old.remove(); document.body.style.overflow = ''; } return; }
+    if (old && old.dataset.id === card.dataset.id) { card.remove(); return; }   // 同一筆還在修改中又被重畫（例如背景同步）：保留視窗，不洗掉正在輸入的內容
+    if (old) old.remove();
+    const bg = document.createElement('div'); bg.className = 'modal-bg open'; bg.id = 'desEditModal'; bg.dataset.id = card.dataset.id || '';
+    bg.setAttribute('role', 'dialog'); bg.setAttribute('aria-modal', 'true'); bg.setAttribute('aria-label', '修改設計任務');
+    const box = document.createElement('div'); box.className = 'modal'; box.style.cssText = 'max-width:760px;width:min(96vw,760px);max-height:92vh;overflow:auto';
+    const hdr = document.createElement('div'); hdr.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px';
+    const h = document.createElement('b'); h.textContent = '✏️ 修改設計任務'; h.style.fontSize = '17px';
+    const x = document.createElement('button'); x.type = 'button'; x.className = 'btn-c'; x.textContent = '✕ 關閉'; x.setAttribute('aria-label', '關閉（不儲存）');
+    x.onclick = cancelEdit;
+    hdr.append(h, x);
+    card.style.cssText = 'border:0;padding:0;margin:0;background:none;box-shadow:none';
+    box.append(hdr, card); bg.appendChild(box);
+    document.body.appendChild(bg); document.body.style.overflow = 'hidden';
+  }
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && $('desEditModal')) cancelEdit(); });
+
   function decorate() {
     const listEl = $('desList');
     if (!listEl || !window.VigorImg) return;
+    editModal(listEl);
     ensureSwitch();
     SEGS = [];
     if (getView() !== 'cards') return;
