@@ -1,10 +1,10 @@
-/* app-design-cards.js — 設計圖任務：圖卡瀑布式版面
+/* app-design-cards.js — 設計圖任務：圖卡版面（固定寬高格線）
  * 放在 index.html 的 app-list.js 之後載入。
  *
  * 做法：不改原本的清單程式。每次 renderDesignTasks 畫完後，把「已經整理好的卡片」重新排成瀑布：
  *   1) 每張卡片最上面加大圖封面：有「完成圖」用完成圖，沒有才用「參考圖片」；兩種都有可切換；多張可左右翻
- *   2) 圖片維持原比例，太長的圖限制高度（露出一部分，點開看全圖）
- *   3) 瀑布排法：每張卡片依序放進「目前最短的那一欄」，順序大致由左到右、由上到下
+ *   2) 封面固定 4:3，圖片裁切填滿；點開用燈箱看完整原圖
+ *   3) 固定格線：卡片依序由左到右、由上到下排，同一列等高，按鈕對齊卡片底部
  *   4) 欄數依寬度自動決定：手機 1、平板 2、桌機 3、大螢幕 4（字體放大時欄數會自動變少）
  *   5) 正在修改的卡片獨立一整列；「已完成」收合區裡也用圖卡
  *   6) 工具列多一個「版面」選單：🖼️ 圖卡（預設）／☰ 列表（舊版面），記在這台瀏覽器
@@ -23,8 +23,7 @@
   if (!$('vgCardStyle')) {
     const st = document.createElement('style'); st.id = 'vgCardStyle';
     st.textContent =
-      '.des-masonry{display:flex;gap:12px;align-items:flex-start;margin-bottom:10px}' +
-      '.des-mcol{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:12px}' +
+      '.des-masonry{display:grid;gap:12px;align-items:stretch;margin-bottom:10px}' +                  /* 固定格線：同一列的卡片等高 */
       '.des-masonry .des-item{margin:0;padding:0 14px 12px;border-left:1px solid var(--line,#eee);border-top:5px solid var(--lav,#B9A6D0);' +
       'display:flex;flex-direction:column;overflow:hidden;box-shadow:0 1px 3px rgba(58,31,63,.06)}' +
       '.des-masonry .des-item.u-over{border-top-color:#d93025;border-left-color:var(--line,#eee)}' +
@@ -35,19 +34,17 @@
       '.des-masonry .des-meta3{order:2;grid-template-columns:repeat(2,minmax(0,1fr))}' +
       '.des-masonry .des-meta3 .des-cell:nth-child(3){grid-column:1/-1}' +
       '.des-masonry .des-more{order:3}' +
-      '.des-masonry .des-right{order:4;display:flex;flex-wrap:wrap;gap:6px;align-items:center;width:auto;margin-top:10px}' +
+      '.des-masonry .des-right{order:4;display:flex;flex-wrap:wrap;gap:6px;align-items:center;width:auto;margin-top:auto;padding-top:10px}' +
       '.des-masonry .des-right select{flex:1 1 90px;min-width:0}' +
       '.des-masonry .des-right .des-accept{flex:1 1 100%}' +
-      '.des-masonry .des-title{overflow-wrap:anywhere}' +
+      '.des-masonry .des-title{overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.8em}' +   /* 標題最多兩行，卡片高度一致 */
       /* 封面 */
       '.des-cover{order:0;position:relative;margin:0 -14px 10px;background:var(--accbg,#EFE8F6)}' +
       '.des-cover-hit{display:block;position:relative;width:100%;padding:0;border:0;margin:0;background:none;cursor:zoom-in;' +
-      'max-height:' + MAXH + 'px;min-height:110px;overflow:hidden;font:inherit}' +
-      '.des-cover-hit img{display:block;width:100%;height:auto}' +
-      '.des-cover-hit.crop::after{content:"⤢ 點開看全圖";position:absolute;left:0;right:0;bottom:0;padding:26px 10px 7px;text-align:left;' +
-      'font-size:12px;color:#fff;background:linear-gradient(transparent,rgba(0,0,0,.55))}' +
-      '.des-cover-hit.err{min-height:96px;color:var(--mute,#666);font-size:13px;display:flex;align-items:center;justify-content:center;padding:12px;text-align:center}' +
-      '.des-cover.empty{min-height:56px;display:flex;align-items:center;justify-content:center;color:var(--mute,#777);font-size:13px;' +
+      'aspect-ratio:4/3;overflow:hidden;font:inherit}' +                                  /* 封面固定 4:3，圖片裁切填滿（點開看完整原圖） */
+      '.des-cover-hit img{display:block;width:100%;height:100%;object-fit:cover}' +
+      '.des-cover-hit.err{color:var(--mute,#666);font-size:13px;display:flex;align-items:center;justify-content:center;padding:12px;text-align:center}' +
+      '.des-cover.empty{aspect-ratio:4/3;display:flex;align-items:center;justify-content:center;color:var(--mute,#777);font-size:13px;' +
       'background:repeating-linear-gradient(135deg,var(--accbg,#EFE8F6),var(--accbg,#EFE8F6) 10px,rgba(255,255,255,.35) 10px,rgba(255,255,255,.35) 20px)}' +
       '.des-cv-tabs{position:absolute;left:8px;top:8px;display:flex;gap:4px;z-index:2}' +
       '.des-cv-tab{font:inherit;font-size:12px;font-weight:700;padding:2px 9px;border-radius:999px;border:0;background:rgba(255,255,255,.92);color:var(--ink,#333);box-shadow:0 1px 3px rgba(0,0,0,.25)}' +
@@ -66,12 +63,6 @@
   function relayoutSoon() { clearTimeout(relayoutTimer); relayoutTimer = setTimeout(function () { SEGS.forEach(function (s) { if (s.el.isConnected) layout(s, true); }); }, 120); }
 
   const srcOf = function (u) { return window.VigorImg.src(u).replace('sz=w1600', 'sz=w800'); };
-
-  // 圖被限制高度、露出不完整時，才顯示「點開看全圖」（欄寬改變後要重算）
-  function recrop(hit) {
-    const img = hit.querySelector('img');
-    hit.classList.toggle('crop', !!img && img.complete && img.naturalWidth > 0 && hit.scrollHeight > hit.clientHeight + 2);
-  }
 
   function makeCover(item) {
     const sets = [
@@ -106,7 +97,7 @@
 
     function paint() {
       const set = sets[si], n = set.urls.length;
-      hit.classList.remove('err', 'crop');
+      hit.classList.remove('err');
       if (!img.isConnected) { hit.textContent = ''; hit.appendChild(img); }
       img.alt = (item.topic || '設計圖') + '（' + set.label.replace('✅ ', '') + ' ' + (ii + 1) + '）';
       img.src = srcOf(set.urls[ii]);
@@ -115,7 +106,6 @@
       prev.style.display = next.style.display = n > 1 ? '' : 'none';
     }
     img.onload = function () {
-      recrop(hit);
       if (!firstDone) { firstDone = true; relayoutSoon(); }
     };
     img.onerror = function () {                                  // 載不出來：換成可點的說明（點了開燈箱，裡面有設定提示與新分頁開啟）
@@ -143,23 +133,12 @@
 
   function layout(seg, force) {
     const el = seg.el;
-    const visible = el.getClientRects().length > 0;
     const w = el.clientWidth || Math.max(0, (($('desList') || {}).clientWidth || 0) - 26);
     const n = colCount(w);
-    if (!force && seg.n === n && seg.cols) return;
+    if (!force && seg.n === n) return;
     seg.n = n;
-    seg.cols = [];
-    el.textContent = '';                                         // 卡片本身保留在 seg.cards，下面再放回去
-    for (let i = 0; i < n; i++) { const c = document.createElement('div'); c.className = 'des-mcol'; el.appendChild(c); seg.cols.push(c); }
-    seg.cards.forEach(function (card, i) {
-      let k = i % n;
-      if (visible) {                                             // 放進目前最短的一欄（高度相同取左邊）
-        let best = Infinity;
-        seg.cols.forEach(function (c, j) { const h = c.offsetHeight; if (h < best - 1) { best = h; k = j; } });
-      }
-      seg.cols[k].appendChild(card);
-    });
-    Array.prototype.forEach.call(el.querySelectorAll('.des-cover-hit'), recrop);
+    el.style.gridTemplateColumns = 'repeat(' + n + ',minmax(0,1fr))';
+    if (!seg.placed) { seg.cards.forEach(function (c) { el.appendChild(c); }); seg.placed = true; }
   }
 
   function build(container) {
@@ -171,7 +150,7 @@
       if (!cur) {
         const wrap = document.createElement('div'); wrap.className = 'des-masonry';
         container.insertBefore(wrap, el);
-        cur = { el: wrap, cards: [], n: 0, cols: null }; SEGS.push(cur);
+        cur = { el: wrap, cards: [], n: 0, placed: false }; SEGS.push(cur);
       }
       enhance(el);
       cur.cards.push(el);
