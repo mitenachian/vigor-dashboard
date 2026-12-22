@@ -375,6 +375,7 @@
     filtered.forEach(function (item) {
       const card = document.createElement('div');
       card.className = 'des-item';
+      card.dataset.id = item.id;                                // 圖卡版面（app-design-cards.js）用來對應資料
 
       // ── 修改模式 ──
       if (editingDesId === item.id) {
