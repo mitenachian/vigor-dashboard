@@ -226,9 +226,9 @@
     const img = mkArea('newDesImage', '圖片網址（可貼雲端硬碟分享連結；多張請一行放一個網址，或用空格分隔）', 3, 2000);
     copy.insertAdjacentElement('afterend', img);
 
-    // 完成圖：設計完成後貼上的成品圖網址（格式同圖片網址）
-    const fin = mkArea('newDesFinal', '完成圖網址（設計完成後貼上；多張請一行放一個網址，或用空格分隔）', 3, 2000);
-    img.insertAdjacentElement('afterend', fin);
+    // 完成圖：設計完成後貼上的成品圖網址（格式同圖片網址）；放在所有欄位最後、新增按鈕之前
+    const fin = mkArea('newDesFinal', '✅ 完成圖網址（設計完成後貼上；多張請一行放一個網址，或用空格分隔）', 3, 2000);
+    form.insertBefore(fin, form.lastElementChild);
   }
 
   window.handleAddDesign = function () {
@@ -411,7 +411,7 @@
         const inLaunch = mkIn(item.launchTime, '上線時間');
         const inImage = mkArea(null, '圖片網址（多張一行一個，或用空格分隔）', 3, 2000);
         inImage.value = item.imageUrl || '';
-        const inFinal = mkArea(null, '完成圖網址（多張一行一個，或用空格分隔）', 3, 2000);
+        const inFinal = mkArea(null, '✅ 完成圖網址（多張一行一個，或用空格分隔）', 3, 2000);
         inFinal.value = item.finalImage || '';
 
         const actRow = document.createElement('div');
@@ -444,7 +444,7 @@
         cancelBtn.onclick = function () { editingDesId = null; renderDesignTasks(); };
 
         actRow.append(saveBtn, cancelBtn);
-        grid.append(selCat, inTopic, selSt, inCopy, inImage, inFinal, inSize, inStyle, inAssigner, inDesigner, inLaunch, actRow);
+        grid.append(selCat, inTopic, selSt, inCopy, inImage, inSize, inStyle, inAssigner, inDesigner, inLaunch, inFinal, actRow);   // 完成圖放最後、儲存按鈕之前
         card.appendChild(grid);
         listEl.appendChild(card);
         setTimeout(function () { inTopic.focus(); }, 0);
