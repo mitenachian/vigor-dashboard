@@ -3,7 +3,7 @@
  *
  * 作用的欄位：「圖片網址」「完成圖網址」（新增視窗與修改視窗都有）
  *   - 把圖片檔拖進欄位、在欄位按 Ctrl+V 貼上截圖、或按欄位下方的「📎 選擇圖片」
- *   - 瀏覽器先把圖縮成長邊最多 1200px 的 JPEG，再傳給 Apps Script 存進雲端硬碟「維格設計圖」資料夾
+ *   - 瀏覽器先把圖縮成長邊最多 800px 的 JPEG，再傳給 Apps Script 存進雲端硬碟「維格設計圖」資料夾
  *   - 成功後，回傳的網址自動加進欄位（一行一個）；之後照常按「儲存」
  * 上傳中，同一個表單的「儲存」會暫時停用，避免網址還沒填進來就存檔。
  * 所有訊息都用 textContent 寫入。
@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const MAXSIDE = 1200, QUALITY = 0.85, MAXFILES = 10, MAXRAW = 25 * 1024 * 1024;
+  const MAXSIDE = 800, QUALITY = 0.85, MAXFILES = 10, MAXRAW = 25 * 1024 * 1024;
   const OKTYPE = /^image\/(jpeg|png|webp|gif|bmp)$/i;
   const isTarget = function (el) {
     return !!el && el.tagName === 'TEXTAREA' && (el.id === 'newDesImage' || el.id === 'newDesFinal' || /^(圖片網址|完成圖網址)/.test(el.placeholder || ''));
