@@ -14,7 +14,7 @@
   const MAXSIDE = 800, QUALITY = 0.85, MAXFILES = 10, MAXRAW = 25 * 1024 * 1024;
   const OKTYPE = /^image\/(jpeg|png|webp|gif|bmp)$/i;
   const isTarget = function (el) {
-    return !!el && el.tagName === 'TEXTAREA' && (el.id === 'newDesImage' || el.id === 'newDesFinal' || /^(圖片網址|完成圖網址)/.test(el.placeholder || ''));
+    return !!el && el.tagName === 'TEXTAREA' && (el.id === 'newDesImage' || el.id === 'newDesFinal' || /^(✅\s*)?(圖片網址|完成圖網址)/.test(el.placeholder || ''));
   };
 
   // ───────── 樣式 ─────────
