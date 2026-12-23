@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="20261223a">
+<meta name="app-version" content="20261224a">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- 其他標籤 -->
   <link rel="icon" type="image/png" href="letter-v.png?v=2">
@@ -714,7 +714,7 @@ button, a, select, summary, label.t {
 <div class="card">
   <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px">
     <b>⚡ 核心工作表與系統快速入口</b>
-    <button type="button" class="btn-s" id="btnToLinks">查看全部 10 份連結 →</button>
+    <button type="button" class="btn-s" id="btnToLinks">查看全部連結 →</button>
   </div>
   <div class="qlinks" id="topLinks"></div>
 </div>
@@ -740,7 +740,7 @@ button, a, select, summary, label.t {
 
 <section id="links">
 <h2>🔗 維格行銷工作連結 <small id="linkCnt"></small></h2>
-<p class="meta">快速開啟常用工作表、文件、素材庫與官網入口。</p>
+<p class="meta">快速開啟常用工作表、文件、素材庫與官網入口。新增、修改、下架連結，請直接編輯試算表的 <code>quick_links</code> 分頁。</p>
 <div class="chips" id="linkFilterChips"></div>
 <div class="qlinks" id="allLinks"></div>
 </section>
@@ -858,89 +858,7 @@ function openTab(t){
 document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>openTab(b.dataset.t));
 $('#btnToLinks').onclick=()=>openTab('links');
 
-// 10 links provided by user (with website + admin as 10a/10b)
-const LINKS=[
-  {id:'l1',cat:'會議與檔期',icon:'📝',title:'行銷會議記錄',sub:'Google Doc｜會議決策與各組待辦',url:'https://docs.google.com/document/d/1yr-ClS6ptQ_f7Maf44Rmx7iX3VKoYt9jKiHet3uwGww/edit?usp=sharing',top:true},
-  {id:'l2',cat:'會議與檔期',title:'活動排程（目前：12月排程）',sub:'Google Sheets（gid=788392511）｜每月對應分頁',url:'https://docs.google.com/spreadsheets/d/11RVfeMhmvt3xu96SJV34UXfgxjV6J7PaS_301xMi9Rk/edit?gid=788392511#gid=788392511',top:true},
-  {id:'l3',cat:'推播與素材',title:'LINE 推播排程',sub:'Google Sheets｜新客／舊客推播與負責人',url:'https://docs.google.com/spreadsheets/d/1ucNH0G6vbrcuWDzmZck1aZG3e-xwTC55z7qi9nODK9s/edit?pli=1&gid=184655868#gid=184655868',top:true},
-  {id:'l4',cat:'會議與檔期',title:'檔期方案（目前：12月方案）',sub:'Google Sheets（gid=964747979）｜每月對應方案表',url:'https://docs.google.com/spreadsheets/d/11RVfeMhmvt3xu96SJV34UXfgxjV6J7PaS_301xMi9Rk/edit?pli=1&gid=964747979#gid=964747979',top:true},
-  {id:'l5',cat:'推播與素材',title:'檔期活動視覺素材（設計部）',sub:'Google Drive 資料夾｜主視覺、DM 與活動圖檔',url:'https://drive.google.com/drive/folders/1tSo3JKomm66yw7mub4I9SO_OnQCutGSj?usp=drive_link',top:true},
-  {id:'l6',cat:'廣告與數據',title:'果實廣告上刊表',sub:'Google Sheets｜LINE 廣告上刊與檔期追蹤',url:'https://docs.google.com/spreadsheets/d/1_UA6Q6T0_NxOCnqsuZ_z5UyiIJbFlKSD9TwsqYKvceo/edit?gid=0#gid=0',top:false},
-  {id:'l7',cat:'廣告與數據',title:'卡飛廣告上刊表',sub:'Google Sheets｜Meta 廣告上刊與檔期排程',url:'https://docs.google.com/spreadsheets/d/1AiL2HKtv1u6_nbC4vadc1TmaBrl5GeMl2jAoYn-h9wM/edit?pli=1&gid=51830518#gid=51830518',top:false},
-  {id:'l8',cat:'廣告與數據',title:'每月 Google 評論統計表',sub:'Google Sheets｜各分店上月評論數據統計',url:'https://docs.google.com/spreadsheets/d/19Lvj-gepW5rJsWMFrDGqSdUnWhU3yzjRAWq7nPe7mts/edit?gid=1878361659#gid=1878361659',top:false},
-  {id:'l9',cat:'廣告與數據',title:'LINE 綁定數據統計表',sub:'Google Sheets｜各分店 LINE 綁定人數統計',url:'https://docs.google.com/spreadsheets/d/19Lvj-gepW5rJsWMFrDGqSdUnWhU3yzjRAWq7nPe7mts/edit?gid=705485290#gid=705485290',top:false},
-  {id:'l10a',cat:'官網與後台',title:'維格醫美官網（前台）',sub:'vigorbeauty_2026｜官網首頁與療程頁面',url:'https://test82.grnet.com.tw/vigorbeauty_2026/',top:false},
-  {id:'l10b',cat:'官網與後台',title:'維格醫美官網後台',sub:'vigorbeauty_2026/admin｜內容更新與管理',url:'https://test82.grnet.com.tw/vigorbeauty_2026/admin',top:false},
-  {id:'l11',cat:'院內文件',title:'諮詢本 Excel',sub:'Google Sheets｜諮詢本資料表',url:'https://docs.google.com/spreadsheets/d/1C9RF4Y31jVOfucX237GjJ-HKjqFsPUGU6ByUQL6oWkM/edit?pli=1&gid=277240398#gid=277240398',top:false},
-  {id:'l12',cat:'院內文件',title:'諮詢本資料夾',sub:'Google Drive 資料夾｜諮詢本相關檔案',url:'https://drive.google.com/drive/u/0/folders/1nAQBCb-bfu1_AIH5D7sBJY7nEko1dJwy',top:false},
-  {id:'l13',cat:'院內文件',title:'衛教單 Excel',sub:'Google Sheets｜衛教單資料表',url:'https://docs.google.com/spreadsheets/d/10RExYIXluUBDHr1w9k23bJuK0sfS5Rapbjbh28lMsBM/edit?gid=0#gid=0',top:false},
-  {id:'l14',cat:'院內文件',title:'衛教單（現場可自行列印檔案）',sub:'Google Drive 資料夾｜現場列印用檔案',url:'https://drive.google.com/drive/u/2/folders/1Wx1bBCJ7RX5aqkIMBSPfWy1yoDZkNMEu',top:false},
-  {id:'l15',cat:'院內文件',title:'同意書資料夾',sub:'Google Drive 資料夾｜各類同意書檔案',url:'https://drive.google.com/drive/u/0/folders/1wGmZGNhERUcLQKIIqsVijO-kzGTaQ6lb',top:false},
-  {id:'l16',cat:'院內影片',title:'院內影片下載區',sub:'Google Drive 資料夾｜院內影片下載',url:'https://drive.google.com/drive/u/0/folders/1Y1GuN2znQXtg8Fzg65VcP4dzAywpwALP',top:false},
-  {id:'l19',cat:'院內影片',title:'影片企劃',sub:'Google Drive 資料夾｜影片企劃相關檔案',url:'https://drive.google.com/drive/folders/1ZzN3-WPRbBC4Vr4m8ldj-zC8kFAwWxol?usp=drive_link',top:false},
-  {id:'l17',cat:'廠商交機',title:'廠商交機包',sub:'Google Drive 資料夾｜廠商交機相關檔案',url:'https://drive.google.com/drive/u/0/folders/1GNg4G7KGcOuskK_lqo7USm8t5hbY3ltF',top:false},
-  {id:'l18',cat:'廠商交機',title:'廠商行銷包總表 Excel',sub:'Google Sheets｜廠商行銷包總表',url:'https://docs.google.com/spreadsheets/d/1b3WCV1wgq1i44zS3ho-iN1FbYdk_lzO6hVEuYY0jBjM/edit?usp=sharing',top:false}
-];
-
-// 圖示：個別連結可寫 icon 指定；沒指定就依網址判斷檔案類型。分類另有各自的圖示。
-const CAT_ICON={'會議與檔期':'📅','推播與素材':'📣','廣告與數據':'📈','官網與後台':'🌐','院內文件':'📄','院內影片':'🎬','廠商交機':'🤝'};
-function linkIcon(item){
-  if(item.icon)return item.icon;
-  const u=String(item.url||'');
-  if(/docs\.google\.com\/spreadsheets/i.test(u))return '📊';
-  if(/docs\.google\.com\/document/i.test(u))return '📄';
-  if(/drive\.google\.com\/.*folders/i.test(u))return '📁';
-  return '🌐';
-}
-const catLabel=c=>(CAT_ICON[c]?CAT_ICON[c]+' ':'')+c;
-function renderLinkCard(item){
-  const a=document.createElement('a');
-  a.className='lcard';
-  a.href=item.url;
-  a.target='_blank';
-  a.rel='noopener noreferrer';
-  const badge=document.createElement('span');
-  badge.className='lbadge';
-  badge.textContent=catLabel(item.cat);
-  const title=document.createElement('div');
-  title.className='ltitle';
-  const ic=document.createElement('span');ic.className='licon';ic.setAttribute('aria-hidden','true');ic.textContent=linkIcon(item);
-  const tx=document.createElement('span');tx.className='ltxt';tx.textContent=item.title;
-  title.append(ic,tx);
-  const sub=document.createElement('div');
-  sub.className='lsub';
-  sub.textContent=item.sub;
-  a.append(badge,title,sub);
-  return a;
-}
-
-(function initLinks(){
-  const topBox=$('#topLinks');
-  LINKS.filter(x=>x.top).forEach(x=>topBox.appendChild(renderLinkCard(x)));
-
-  const cats=['全部',...new Set(LINKS.map(x=>x.cat))];
-  let TODOS=[];
-  let activeCat='全部';
-  const chipsBox=$('#linkFilterChips');
-  const allBox=$('#allLinks');
-  function drawAll(){
-    chipsBox.innerHTML='';
-    cats.forEach(c=>{
-      const b=document.createElement('button');
-      b.type='button';
-      b.className='chip'+(c===activeCat?' on':'');
-      b.textContent=c==='全部'?`全部（${LINKS.length}）`:catLabel(c);
-      b.onclick=()=>{activeCat=c;drawAll()};
-      chipsBox.appendChild(b);
-    });
-    allBox.innerHTML='';
-    LINKS.filter(x=>activeCat==='全部'||x.cat===activeCat).forEach(x=>allBox.appendChild(renderLinkCard(x)));
-  }
-  drawAll();
-  const lc=$('#linkCnt'); if(lc) lc.textContent='（共 '+LINKS.length+' 個入口）';
-  const nl=$('#navLinks'); if(nl) nl.textContent='🔗 任意門 ('+LINKS.length+')';
-})();
-
+// 任意門：改由 app-links.js 讀 Google 試算表 quick_links（內建的連結清單已移除）
 
 
 function mk(id,text,state,key,cb,extraBadge){
@@ -2047,23 +1965,24 @@ $('#desStatusFilter').onchange = e => { activeDesStatus = e.target.value; render
 })();
 
 </script>
-<script src="api.js?v=20261223a"></script>
-<script src="app-sync.js?v=20261223a"></script>
-<script src="app-design-image.js?v=20261223a"></script>
-<script src="app-extra.js?v=20261223a"></script>
-<script src="app-me.js?v=20261223a"></script>
-<script src="app-meeting.js?v=20261223a"></script>
-<script src="app-list.js?v=20261223a"></script>
-<script src="app-design-cards.js?v=20261223a"></script>
-<script src="app-upload.js?v=20261223a"></script>
-<script src="app-import.js?v=20261223a"></script>
-<script src="app-fontsize.js?v=20261223a"></script>
-<script src="app-todo-confirm.js?v=20261223a"></script>
-<script src="app-todo-done-confirm.js?v=20261223a"></script>
-<script src="app-conflict.js?v=20261223a"></script>
-<script src="app-todo-links.js?v=20261223a"></script>
-<script src="app-designer-alert.js?v=20261223a"></script>
-<script src="app-calendar.js?v=20261223a"></script>
-<script src="app-promo.js?v=20261223a"></script>
+<script src="api.js?v=20261224a"></script>
+<script src="app-sync.js?v=20261224a"></script>
+<script src="app-design-image.js?v=20261224a"></script>
+<script src="app-extra.js?v=20261224a"></script>
+<script src="app-me.js?v=20261224a"></script>
+<script src="app-meeting.js?v=20261224a"></script>
+<script src="app-list.js?v=20261224a"></script>
+<script src="app-design-cards.js?v=20261224a"></script>
+<script src="app-upload.js?v=20261224a"></script>
+<script src="app-import.js?v=20261224a"></script>
+<script src="app-fontsize.js?v=20261224a"></script>
+<script src="app-todo-confirm.js?v=20261224a"></script>
+<script src="app-todo-done-confirm.js?v=20261224a"></script>
+<script src="app-conflict.js?v=20261224a"></script>
+<script src="app-todo-links.js?v=20261224a"></script>
+<script src="app-designer-alert.js?v=20261224a"></script>
+<script src="app-calendar.js?v=20261224a"></script>
+<script src="app-promo.js?v=20261224a"></script>
+<script src="app-links.js?v=20261224a"></script>
 </body>
 </html>
