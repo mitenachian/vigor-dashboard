@@ -4,7 +4,7 @@
  * 欄位：檔期名稱、日程備註、起始日期、結束日期、曝光跑期、綁定優惠券、醫美大主題、醫美導客、PM、SPA、美妝主題、設計、價格審核者、CRM編碼、小抄核對、
  *       大檔（填「是」＝醒目）、創意主題、創意說明、排序、狀態（填「下架」＝隱藏）
  * 「起始／結束日期」用來判斷「本月」標籤與首頁橫幅的「本月檔期／下一檔」（結束日期留白＝沒有結束日）。
- * 另有選填欄位「圖示」（一個 emoji）與「主題色」（#開頭色碼）；沒填會依檔期名稱自動配色。
+ * 另有選填欄位「圖示」（一個 emoji）；沒填會依檔期名稱自動配。配色統一使用系統的酒紅／薰衣草色。
  * 安全：所有文字用 textContent 顯示，不會把試算表內容當成 HTML。
  */
 (function () {
@@ -45,20 +45,17 @@
     return 'now';
   };
 
-  // ───────── 每個檔期的視覺（圖示＋主題色）─────────
-  // 試算表「圖示」「主題色」有填就用填的；沒填就依檔期名稱自動配一組
-  const THEMES = [
-    [/年終慶/, '🧧', '#c0392b'], [/女王/, '👑', '#b03a7a'], [/母親/, '💐', '#d6486b'], [/體雕/, '🏖️', '#d9722b'],
-    [/6\s*月|洗衣/, '🫧', '#1f8a9e'], [/週年|周年/, '🎂', '#7b4fb3'], [/十月|10\s*月/, '🎀', '#e0508c'],
-    [/雙\s*11|雙十一/, '🛍️', '#2f5fd0'], [/聖誕/, '🎄', '#2e7d4f']
+  // ───────── 每個檔期的圖示 ─────────
+  // 配色統一用系統的酒紅／薰衣草色；只有圖示（emoji）依檔期不同。試算表「圖示」欄有填就用填的，沒填就依檔期名稱自動配。
+  const ICONS = [
+    [/年終慶/, '🧧'], [/女王/, '👑'], [/母親/, '💐'], [/體雕/, '🏖️'], [/6\s*月|洗衣/, '🫧'],
+    [/週年|周年/, '🎂'], [/十月|10\s*月/, '🎀'], [/雙\s*11|雙十一/, '🛍️'], [/聖誕/, '🎄']
   ];
-  function theme(r) {
+  function iconOf(r) {
+    if (str(r.icon)) return str(r.icon).slice(0, 4);
     const nm = str(r.name) + ' ' + str(r.creative);
-    let ic = '🎨', col = '#6B1F2F';
-    for (let i = 0; i < THEMES.length; i++) if (THEMES[i][0].test(nm)) { ic = THEMES[i][1]; col = THEMES[i][2]; break; }
-    if (str(r.icon)) ic = str(r.icon).slice(0, 4);
-    if (/^#[0-9a-f]{3,8}$/i.test(str(r.color))) col = str(r.color);
-    return { icon: ic, color: col };
+    for (let i = 0; i < ICONS.length; i++) if (ICONS[i][0].test(nm)) return ICONS[i][1];
+    return '🎨';
   }
 
   // ───────── 樣式 ─────────
@@ -66,27 +63,28 @@
     const st = document.createElement('style'); st.id = 'vgPlanStyle';
     st.textContent =
       '#camps{grid-template-columns:repeat(auto-fill,minmax(320px,1fr));align-items:start;gap:14px}' +
-      '#camps .camp{--c:#6B1F2F;display:flex;flex-direction:column;padding:0;overflow:hidden;border-left:0!important;border-top:5px solid var(--c);' +
+      '#camps .camp{--c:var(--acc,#800020);display:flex;flex-direction:column;padding:0;overflow:hidden;border-left:0!important;border-top:5px solid var(--lav,#B9A6D0);' +
       'transition:transform .2s ease,box-shadow .2s ease}' +
+      '#camps .camp.big{border-top-color:var(--acc,#800020)}' +
       '#camps .camp:hover{transform:translateY(-3px);box-shadow:0 8px 20px rgba(58,31,63,.16)}' +
       '#camps .camp.past{opacity:.66}#camps .camp.past:hover{opacity:1}' +
       '#camps .camp.now{box-shadow:0 0 0 2px var(--c)}' +
       '.camp .chd{display:flex;gap:12px;align-items:center;padding:12px 14px;cursor:pointer;' +
-      'background:linear-gradient(120deg,color-mix(in srgb,var(--c) 16%,var(--card,#fff)),color-mix(in srgb,var(--c) 3%,var(--card,#fff)))}' +
+      'background:linear-gradient(120deg,var(--accbg,#F5E9EC),var(--card,#fff))}' +
       '.camp .em{font-size:40px;line-height:1;flex:none;display:inline-block;transition:transform .35s ease}' +
       '.camp:hover .em{transform:rotate(-12deg) scale(1.18)}' +
       '.camp .hm{min-width:0;flex:1}' +
       '.camp .m{font-size:13px;color:var(--mute,#666);display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center}' +
       '.camp .nm{font-size:19px;margin-top:2px;overflow-wrap:anywhere}.camp .nm b{color:var(--c)}' +
-      '.camp .tag.big{background:#c0392b;color:#fff}.camp .tag.cdn{background:var(--c);color:#fff}' +
+      '.camp .tag.big{background:var(--acc,#800020);color:#fff}.camp .tag.cdn{background:var(--card,#fff);color:var(--acc,#800020);border:1px solid var(--lav,#B9A6D0)}' +
       '.camp .prog{height:5px;border-radius:99px;background:rgba(0,0,0,.09);margin-top:7px;overflow:hidden}' +
       '.camp .prog i{display:block;height:100%;background:var(--c);border-radius:99px}' +
       '.camp .body{padding:10px 14px 14px;display:flex;flex-direction:column;gap:6px}' +
       '.camp .ppl1{display:flex;flex-wrap:wrap;gap:8px}' +
-      '.camp .who{font:inherit;font-size:16px;font-weight:700;padding:5px 15px;border-radius:999px;border:2px solid var(--c);background:color-mix(in srgb,var(--c) 10%,var(--card,#fff));' +
+      '.camp .who{font:inherit;font-size:16px;font-weight:700;padding:5px 15px;border-radius:999px;border:2px solid var(--lav,#B9A6D0);background:var(--accbg,#F5E9EC);' +
       'color:var(--ink,#222);cursor:pointer;transition:transform .15s,background .15s,color .15s}' +
-      '.camp .who:hover{transform:scale(1.06);background:var(--c);color:#fff}' +
-      '.camp .who.on{background:var(--c);color:#fff}' +
+      '.camp .who:hover{transform:scale(1.06);background:var(--acc,#800020);border-color:var(--acc,#800020);color:#fff}' +
+      '.camp .who.on{background:var(--acc,#800020);border-color:var(--acc,#800020);color:#fff}' +
       '.camp .who small{font-size:12px;font-weight:600;opacity:.75;margin-right:6px}' +
       '.camp .cre{font-weight:700;margin-top:2px;color:var(--c)}' +
       '.camp .one{font-size:13px;color:var(--mute,#666);overflow-wrap:anywhere}' +
@@ -112,13 +110,12 @@
   const key = function (r) { return r.id || r.name; };
 
   function card(r, redrawFn) {
-    const stt = state(r), big = isOn(r.big), th = theme(r), k = key(r);
+    const stt = state(r), big = isOn(r.big), k = key(r);
     if (!SEEN.has(k)) { SEEN.add(k); if (stt === 'now') OPEN.add(k); }   // 預設只展開「本月」的檔期
     const d = mk('div', null, 'card camp' + (stt === 'now' ? ' now' : '') + (stt === 'past' ? ' past' : '') + (big ? ' big' : '') + (OPEN.has(k) ? ' open' : ''));
-    d.style.setProperty('--c', th.color);
 
     const hd = mk('div', null, 'chd'); hd.setAttribute('role', 'button'); hd.tabIndex = 0; hd.setAttribute('aria-expanded', OPEN.has(k) ? 'true' : 'false');
-    const em = mk('span', th.icon, 'em'); em.setAttribute('aria-hidden', 'true');
+    const em = mk('span', iconOf(r), 'em'); em.setAttribute('aria-hidden', 'true');
     const hm = mk('div', null, 'hm');
     const m = mk('div', null, 'm'); m.appendChild(mk('span', range(r)));
     if (stt === 'now') m.appendChild(mk('span', '本月', 'tag'));
