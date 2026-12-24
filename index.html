@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="20261224b">
+<meta name="app-version" content="20261224c">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- 其他標籤 -->
   <link rel="icon" type="image/png" href="letter-v.png?v=2">
@@ -748,7 +748,7 @@ button, a, select, summary, label.t {
 <section id="sop"><p class="meta">展開各項 SOP，逐步勾選進度（僅儲存在這個瀏覽器）。</p><div id="sops"></div>
 <button class="reset" id="rstSop">重設所有 SOP 勾選</button></section>
 
-<section id="plan"><p class="meta">2027 檔期活動計劃（企劃建議）。素材負責人、設計師與時間請見 Google Sheets 素材總表。目前 2026 年 12 月的檔期是 ✦維格聖誕市集✦；下方卡片為 2027 年計劃，到了 2027 年對應月份才會標示「本月」。</p><div class="grid" id="camps"></div></section>
+<section id="plan"><p class="meta">2027 檔期企劃表（曝光跑期、各線主題、導客、PM、設計與審核／核對人員）。資料來自試算表的 <code>plan_2027</code> 分頁：新增、修改、下架請直接在試算表編輯，這裡開啟時會自動更新。目前 2026 年 12 月的檔期是 ✦維格聖誕市集✦。</p><div class="grid" id="camps"></div></section>
 
 <section id="destab">
   <h2>🎨 設計圖任務指派（<code>design_tasks</code>） <small id="desCnt"></small></h2>
@@ -924,22 +924,7 @@ sops.forEach(([name,who,note,steps],si)=>{
  d.insertAdjacentHTML('beforeend','<div style="height:8px"></div>');upd();sopEl.appendChild(d)});
 $('#rstSop').onclick=()=>{try{localStorage.removeItem('sop')}catch(e){}location.reload()};
 
-// 2027 campaigns
-const camps=[
-['1–2月','年終慶','拆封美麗','新年拆封禮物的儀式感，紅包、信封、緞帶與織物，象徵拆開新一年的美麗期待。',[1,2]],
-['3月','女王節','美麗出版社','獨立時尚刊物概念，結合文字、符號、紙張與印刷藝術，讓每位女性成為人生的封面人物。',[3]],
-['4–5月','母親節','美的形狀','把無形的愛轉化為有形的藝術創作，以石膏、陶瓷與手作雕塑呈現溫柔包容的美學。',[4,5]],
-['6月','預防醫學 miraDry','清新洗衣機','洗衣店超現實場景，滾筒洗衣機、衣物、洗衣標籤與泡泡，把夏日清新管理融入生活。',[6]],
-['7–8月','體雕','曲線異想空間','以電梯為核心場景，大圓點、幾何、鏡面、電梯小姐與異比例大型機器，兼具都會時尚與超現實趣味。',[7,8]],
-['9–10月','21 週年慶','美的策展 No.21','診所化為當代美學展館，巨型物件、藝術裝置與策展式陳列，展現維格 21 年的美學沉澱。',[9,10]],
-['11月','雙 11','美麗雙重視界','從數字 11 的重複特性出發，鏡射、對稱、錯位與雷射光澤，創造視覺錯覺的雙重美學。',[11]],
-['12月','聖誕節','柔軟夢境','以柔軟材質重新詮釋聖誕場景，絨毛、棉花與織物成為超現實藝術物件。',[12]]];
-camps.forEach(([m,type,title,desc,ms])=>{
- const on=now.getFullYear()==2027&&ms.includes(now.getMonth()+1);
- const d=document.createElement('div');d.className='card camp'+(on?' now':'');
- d.innerHTML=`<div class="m">${m} ${on?'<span class="tag">本月</span>':''}</div><div><b></b></div><div style="font-weight:600"></div><p class="meta" style="margin-top:6px"></p>`;
- d.insertAdjacentHTML('afterbegin','<svg class="fl" viewBox="0 0 100 100" aria-hidden="true"><g fill="var(--lav)"><circle cx="50" cy="22" r="20"/><circle cx="77" cy="42" r="20"/><circle cx="67" cy="74" r="20"/><circle cx="33" cy="74" r="20"/><circle cx="23" cy="42" r="20"/></g><circle cx="50" cy="50" r="11" fill="var(--bg)"/></svg>');d.querySelector('b').textContent=type;d.children[2].textContent=title;d.querySelector('p').textContent=desc;
- $('#camps').appendChild(d)});
+// 2027 檔期卡片：改由 app-plan.js 讀 Google 試算表 plan_2027（內建的卡片清單已移除）
 
 // month calendar：改由 app-calendar.js 讀 Google 試算表 push_calendar（內建的 12 月資料已移除，資料全在試算表）
 
@@ -947,16 +932,7 @@ camps.forEach(([m,type,title,desc,ms])=>{
 
 // 檔期方案：改由 app-promo.js 讀 Google 試算表 promo_items（內建的 12 月清單已移除）
 
-// current campaign banner
-(function(){const y=now.getFullYear(),m=now.getMonth()+1;let cur=null,nxt=null;
- if(y==2026&&m==12){cur={l:'2026 年 12 月檔期',n:'✦維格聖誕市集✦',d:'\\ 維格聖誕市集 開張啦！/\n🎄🎄🎄\n今年聖誕節，不只交換禮物，\n別忘了為自己準備一份美麗儀式感🎁'};nxt=camps[0]}
- else if(y==2027){const c=camps.find(c=>c[4].includes(m));if(c)cur={l:'2027 年 '+c[0]+'檔期',n:c[1]+'「'+c[2]+'」'};nxt=camps.find(c=>c[4][0]>m)||null}
- let h='';
- if(cur)h+='<span class="tag">本月檔期</span> <small>'+cur.l+'</small><div class="nm">'+cur.n+'</div>';
- else h+='<span class="tag">本月檔期</span> <small>目前沒有登錄檔期</small>';
- if(cur&&cur.d)h+='<p class="meta" style="white-space:pre-line;margin:4px 0 8px"></p>';
- if(nxt)h+='<small>下一檔：'+(y==2026?'2027 年 ':'')+nxt[0]+' '+nxt[1]+'「'+nxt[2]+'」</small>';
- $('#campnow').innerHTML=h;const dp=$('#campnow p.meta');if(dp)dp.textContent=cur.d})();
+// 首頁「本月檔期」橫幅：改由 app-plan.js 依試算表 plan_2027 的起訖日期判斷
 
 // fun: confetti + mood
 const cols=['#6B1F2F','#B9A6D0','#F0D3DA','#3A1F3F'];
@@ -1965,24 +1941,25 @@ $('#desStatusFilter').onchange = e => { activeDesStatus = e.target.value; render
 })();
 
 </script>
-<script src="api.js?v=20261224b"></script>
-<script src="app-sync.js?v=20261224b"></script>
-<script src="app-design-image.js?v=20261224b"></script>
-<script src="app-extra.js?v=20261224b"></script>
-<script src="app-me.js?v=20261224b"></script>
-<script src="app-meeting.js?v=20261224b"></script>
-<script src="app-list.js?v=20261224b"></script>
-<script src="app-design-cards.js?v=20261224b"></script>
-<script src="app-upload.js?v=20261224b"></script>
-<script src="app-import.js?v=20261224b"></script>
-<script src="app-fontsize.js?v=20261224b"></script>
-<script src="app-todo-confirm.js?v=20261224b"></script>
-<script src="app-todo-done-confirm.js?v=20261224b"></script>
-<script src="app-conflict.js?v=20261224b"></script>
-<script src="app-todo-links.js?v=20261224b"></script>
-<script src="app-designer-alert.js?v=20261224b"></script>
-<script src="app-calendar.js?v=20261224b"></script>
-<script src="app-promo.js?v=20261224b"></script>
-<script src="app-links.js?v=20261224b"></script>
+<script src="api.js?v=20261224c"></script>
+<script src="app-sync.js?v=20261224c"></script>
+<script src="app-design-image.js?v=20261224c"></script>
+<script src="app-extra.js?v=20261224c"></script>
+<script src="app-me.js?v=20261224c"></script>
+<script src="app-meeting.js?v=20261224c"></script>
+<script src="app-list.js?v=20261224c"></script>
+<script src="app-design-cards.js?v=20261224c"></script>
+<script src="app-upload.js?v=20261224c"></script>
+<script src="app-import.js?v=20261224c"></script>
+<script src="app-fontsize.js?v=20261224c"></script>
+<script src="app-todo-confirm.js?v=20261224c"></script>
+<script src="app-todo-done-confirm.js?v=20261224c"></script>
+<script src="app-conflict.js?v=20261224c"></script>
+<script src="app-todo-links.js?v=20261224c"></script>
+<script src="app-designer-alert.js?v=20261224c"></script>
+<script src="app-calendar.js?v=20261224c"></script>
+<script src="app-promo.js?v=20261224c"></script>
+<script src="app-links.js?v=20261224c"></script>
+<script src="app-plan.js?v=20261224c"></script>
 </body>
 </html>
