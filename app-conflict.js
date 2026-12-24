@@ -45,6 +45,15 @@
     else { list.forEach(function (h) { pending.push(h); }); show(); }
   });
 
+  // 某一筆修改被伺服器拒絕（例如資料表不存在、內容異常）：提示一下，畫面會在下次同步時回到伺服器上的內容
+  window.addEventListener('vigor-write-error', function (e) {
+    const n = ((e.detail && e.detail.list) || []).length || 1;
+    const t = el('div', '', '⚠️ 有 ' + n + ' 筆修改沒有儲存成功，畫面會重新整理成最新內容，請再確認一次。');
+    t.setAttribute('role', 'alert');
+    t.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);max-width:90vw;background:#3a1f3f;color:#fff;padding:10px 16px;border-radius:12px;z-index:1100;font-size:14px;box-shadow:0 4px 16px rgba(0,0,0,.25)';
+    document.body.appendChild(t); setTimeout(function () { t.remove(); }, 8000);
+  });
+
   // 頁面最下方的小字：目前載入的版本（用來確認同事有沒有拿到最新版）
   const v = document.querySelector('meta[name="app-version"]');
   if (v && v.content) { const s = el('div', '', '版本 ' + v.content); s.style.cssText = 'text-align:center;color:var(--mute,#888);font-size:12px;padding:14px 0 18px'; document.body.appendChild(s); }
