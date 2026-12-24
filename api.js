@@ -94,7 +94,27 @@ const Api = {
     }
     return j;
   },
-  list(table, since) { return Api.post({ action: 'list', table: table, since: since || '' }); },
+  // 同一時間（50 毫秒內）的多張表讀取，合併成一個請求（省 Apps Script 執行時間）；只有一張時照舊
+  list(table, since) {
+    return new Promise(function (resolve, reject) {
+      (Api._lq = Api._lq || []).push({ table: table, since: since || '', resolve: resolve, reject: reject });
+      if (Api._lt) return;
+      Api._lt = setTimeout(function () {
+        const q = Api._lq; Api._lq = []; Api._lt = 0;
+        if (q.length === 1) {
+          Api.post({ action: 'list', table: q[0].table, since: q[0].since }).then(q[0].resolve, q[0].reject);
+          return;
+        }
+        Api.post({ action: 'list_multi', reqs: q.map(function (x) { return { table: x.table, since: x.since }; }) }).then(function (j) {
+          q.forEach(function (x, i) {
+            const r = (j.results || [])[i];
+            if (r && r.data) x.resolve({ ok: true, data: r.data, serverTime: j.serverTime });
+            else x.reject(Api.fail((r && r.error) || 'API error'));
+          });
+        }, function (err) { q.forEach(function (x) { x.reject(err); }); });
+      }, 50);
+    });
+  },
   write(ops) { return Api.post({ action: 'ops', ops: ops }); },
 
   // ───── 登入視窗 ─────
@@ -298,6 +318,10 @@ function createTable(name, opts) {
         const batch = queue.slice();
         const j = await Api.write(batch);
         queue = queue.slice(batch.length);
+        // 伺服器逐筆回報：某一筆被拒絕（{error}）就丟掉那一筆並通知使用者，不讓它卡住後面的修改
+        const bad = [];
+        batch.forEach(function (op, i) { const r = ((j && j.results) || [])[i]; if (r && r.error) bad.push({ id: op.data ? op.data.id : op.id, error: String(r.error) }); });
+        if (bad.length) { since = ''; persist(); try { window.dispatchEvent(new CustomEvent('vigor-write-error', { detail: { table: name, list: bad } })); } catch (e) {} }
         batch.forEach(function (op, i) {                       // 寫入成功的，更新「伺服器最後確認的樣子」
           const r = (((j && j.results) || [])[i]); if (!op.data || (r && r.conflict)) return;
           if (op.action === 'upsert') base.set(op.data.id, Object.assign({}, base.get(op.data.id), op.data));
