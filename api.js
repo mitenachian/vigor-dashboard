@@ -315,7 +315,7 @@ function createTable(name, opts) {
     flushing = true;
     try {
       while (queue.length) {
-        const batch = queue.slice();
+        const batch = queue.slice(0, 200);                     // 伺服器一次最多收 200 筆
         const j = await Api.write(batch);
         queue = queue.slice(batch.length);
         // 伺服器逐筆回報：某一筆被拒絕（{error}）就丟掉那一筆並通知使用者，不讓它卡住後面的修改
