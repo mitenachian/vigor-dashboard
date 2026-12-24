@@ -47,4 +47,4 @@ try { localStorage.removeItem('vigor_todo_only_gs_url'); } catch (e) {}
 TODOS = Todos.all();      renderTodos();
 DES_TASKS = Designs.all(); renderDesignTasks();
 window.syncTodos(false);
-startPolling([Todos, Designs], 60000);
+startPolling([Todos, Designs], 120000);
