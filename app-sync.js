@@ -4,9 +4,12 @@
  *       換成走新 API（api.js），主程式其他部分完全不用動。
  */
 
+// 本週任務看板：最新新增的排在最上面（試算表是新增的列在最下面，所以這裡倒過來；不動到原陣列）
+function newestFirst(list) { return Array.isArray(list) ? list.slice().reverse() : list; }
+
 // 1) 建立兩張資料表；資料一有變動就重畫畫面
 const Todos = createTable('todos', {
-  onChange: function (list) { TODOS = list; renderTodos(); }
+  onChange: function (list) { TODOS = newestFirst(list); renderTodos(); }
 });
 const Designs = createTable('design_tasks', {
   onChange: function (list) { DES_TASKS = list; renderDesignTasks(); }
@@ -44,7 +47,7 @@ document.getElementById('btnOpenSyncCfg').onclick = function () {
 
 // 5) 啟動：先顯示本機快取，再同步，之後每 60 秒背景更新
 try { localStorage.removeItem('vigor_todo_only_gs_url'); } catch (e) {}
-TODOS = Todos.all();      renderTodos();
+TODOS = newestFirst(Todos.all());      renderTodos();
 DES_TASKS = Designs.all(); renderDesignTasks();
 window.syncTodos(false);
 startPolling([Todos, Designs], 120000);
