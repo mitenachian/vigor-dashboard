@@ -27,13 +27,14 @@
     try { const v = JSON.parse(localStorage.getItem(LS[kind])); if (v) return v; } catch (e) {}
     return {};
   }
+  // 排序偏好：沒有 sortV 標記的是舊版自動存下的預設值（緊急程度），不算使用者的選擇 → 改成預設「最新新增」；之後使用者自己選的才會記住
   const S = {};
   ['todo', 'des'].forEach(function (k) {
     const p = loadPref(k);
-    S[k] = { q: '', mine: p.mine || '', mode: p.mode || 'open', sort: p.sort || 'urgent', nA: PAGE[k], nD: PAGE[k], doneOpen: false, bar: null };
+    S[k] = { q: '', mine: p.mine || '', mode: p.mode || 'open', sort: (p.sortV === 2 && p.sort) ? p.sort : 'new', nA: PAGE[k], nD: PAGE[k], doneOpen: false, bar: null };
   });
   function savePref(kind) {
-    try { localStorage.setItem(LS[kind], JSON.stringify({ mine: S[kind].mine, mode: S[kind].mode, sort: S[kind].sort })); } catch (e) {}
+    try { localStorage.setItem(LS[kind], JSON.stringify({ mine: S[kind].mine, mode: S[kind].mode, sort: S[kind].sort, sortV: 2 })); } catch (e) {}
   }
   if (window.VigorDes && S.des.sort) window.VigorDes.mode = S.des.sort;        // 設計任務的排序偏好
   // 沒選過：有登入身分 → 預設「我的」；否則「全部」
